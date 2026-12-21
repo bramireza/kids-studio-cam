@@ -2,6 +2,7 @@ package com.tiendakids.studiocam.domain.share
 
 import com.tiendakids.studiocam.domain.model.PhotoMetadata
 import com.tiendakids.studiocam.domain.model.PresetId
+import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,24 +48,25 @@ class WhatsAppCaptionBuilderTest {
     }
 
     @Test
-    fun `includes ai description when present and omits it when blank`() {
+    fun `uses single unified garment description without duplicating title`() {
         val withDesc = WhatsAppCaptionBuilder.build(
             ShareCaptionInput(
                 storeName = "Nube Kids",
                 metadata = PhotoMetadata(
-                    productTitle = "Vestido floral rosa",
-                    aiDescription = "Fresco, cómodo y con lindo estampado de flores para cualquier ocasión.",
+                    productTitle = "Legacy Title",
+                    aiDescription = "Vestido floral rosa súper fresco y cómodo para cualquier ocasión.",
                     regularPrice = "55.00",
                 ),
             ),
         )
-        assertTrue(withDesc.contains("👕 *Vestido floral rosa*"))
-        assertTrue(withDesc.contains("💬 Fresco, cómodo y con lindo estampado de flores"))
+        assertTrue(withDesc.contains("👕 Vestido floral rosa súper fresco"))
+        assertTrue(!withDesc.contains("Legacy Title"))
+        assertTrue(!withDesc.contains("💬"))
 
-        val withoutDesc = WhatsAppCaptionBuilder.build(
-            ShareCaptionInput("Nube Kids", PhotoMetadata(regularPrice = "55.00")),
+        val legacyOnly = WhatsAppCaptionBuilder.build(
+            ShareCaptionInput("Nube Kids", PhotoMetadata(productTitle = "Pijama dinosaurio", regularPrice = "42.00")),
         )
-        assertTrue(!withoutDesc.contains("💬"))
+        assertTrue(legacyOnly.contains("👕 Pijama dinosaurio"))
     }
 
     @Test
@@ -83,5 +85,47 @@ class WhatsAppCaptionBuilderTest {
         assertTrue(text.contains("~S/ 59.90~"))
         assertTrue(text.contains("*Ahora: S/ 45.00*"))
         assertTrue(text.contains("OFERTA ESPECIAL"))
+    }
+
+    @Test
+    fun `builds catalog summary caption when sharing an entire folder`() {
+        val projects = listOf(
+            SavedPhotoProject(
+                id = "1",
+                createdAtMillis = 1L,
+                metadata = PhotoMetadata(
+                    aiDescription = "Conjunto osito menta",
+                    sizeRange = "Tallas 2 al 8",
+                    regularPrice = "59.90",
+                ),
+                renderedPath = "/tmp/1.jpg",
+                cutoutPath = "/tmp/1.png",
+                folderId = "nav",
+            ),
+            SavedPhotoProject(
+                id = "2",
+                createdAtMillis = 2L,
+                metadata = PhotoMetadata(
+                    aiDescription = "Vestido rojo navidad",
+                    sizeRange = "Tallas 4 al 10",
+                    regularPrice = "75.00",
+                    offerPrice = "62.00",
+                ),
+                renderedPath = "/tmp/2.jpg",
+                cutoutPath = "/tmp/2.png",
+                folderId = "nav",
+            ),
+        )
+        val summary = WhatsAppCaptionBuilder.buildFolderSummary(
+            FolderCaptionInput(
+                storeName = "Nube Kids",
+                folderName = "Navidad",
+                projects = projects,
+            ),
+        )
+        assertTrue(summary.contains("Catálogo Navidad — Nube Kids"))
+        assertTrue(summary.contains("2 modelitos"))
+        assertTrue(summary.contains("Conjunto osito menta"))
+        assertTrue(summary.contains("*S/ 62.00*"))
     }
 }

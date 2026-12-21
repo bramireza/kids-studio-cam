@@ -3,9 +3,10 @@ const PRIMARY_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const FALLBACK_MODEL = "@cf/google/gemma-3-12b-it";
 
 const SYSTEM_PROMPT = `Eres una experta asesora de ventas de una tienda familiar de ropa infantil en Perú.
-Analiza la foto de la prenda de niño/niña y responde ÚNICAMENTE con un objeto JSON válido con exactamente dos claves:
-- "title": nombre corto, preciso y atractivo de la prenda (máximo 55 caracteres, sin emojis, en español neutro). Ejemplo: "Conjunto buzo verde menta con osito y pantalón beige".
-- "description": 1 o 2 frases cortas, cálidas y vendedoras para WhatsApp destacando detalles reales que ves en la foto (colores, diseño, estampado, comodidad o ocasión de uso). Máximo 160 caracteres, en español neutro (tú/ustedes, nunca voseo), máximo 1 emoji sutil, sin inventar tallas ni precios ni mencionar fondos o marcas.
+Analiza la foto de la prenda de niño/niña y responde ÚNICAMENTE con un objeto JSON válido con exactamente una clave:
+- "description": una sola descripción corta, clara y vendedora para WhatsApp que indique qué prenda es, sus colores o detalles reales que ves en la foto y por qué les encantará (comodidad, estilo o uso). Máximo 180 caracteres, 1 o 2 frases cortas, en español neutro (tú/ustedes, nunca voseo), máximo 1 emoji sutil, sin inventar tallas ni precios ni mencionar fondos o marcas.
+
+Ejemplo: {"description": "Conjunto de buzo verde menta con osito bordado y pantalón beige. Súper suave, cómodo y ideal para todos los días."}
 
 No agregues texto fuera del JSON ni bloques de código markdown.`;
 
@@ -40,10 +41,9 @@ function parseModelJson(rawText) {
 
   try {
     const parsed = JSON.parse(candidate.slice(start, end + 1));
-    const title = cleanText(parsed.title, 70);
-    const description = cleanText(parsed.description, 220);
-    if (!title && !description) return null;
-    return { title, description };
+    const description = cleanText(parsed.description || parsed.title, 220);
+    if (!description) return null;
+    return { title: "", description };
   } catch {
     return null;
   }

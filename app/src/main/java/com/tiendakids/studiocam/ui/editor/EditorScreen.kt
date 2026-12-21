@@ -98,6 +98,7 @@ import com.tiendakids.studiocam.ui.components.LargeFontPolicy
 import com.tiendakids.studiocam.ui.components.SeniorActionDialog
 import com.tiendakids.studiocam.ui.components.SeniorActionTone
 import com.tiendakids.studiocam.ui.components.SeniorDialogAction
+import com.tiendakids.studiocam.ui.saved.FolderNameDialog
 import com.tiendakids.studiocam.ui.theme.LocalStudioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -734,8 +735,10 @@ private fun LightAndSizeTabPanel(viewModel: StudioViewModel) {
 @Composable
 private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
     val state by viewModel.editorState.collectAsState()
+    val folders by viewModel.folders.collectAsState()
     val meta = state.metadata
     val studioColors = LocalStudioColors.current
+    var showNewFolderDialog by remember { mutableStateOf(false) }
     val fieldColors = TextFieldDefaults.colors(
         focusedContainerColor = studioColors.softInputFill,
         unfocusedContainerColor = studioColors.softInputFill,
@@ -850,51 +853,30 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TextField(
-                value = meta.sizeRange,
-                onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(sizeRange = value) } },
-                label = {
-                    Text(
-                        text = stringResource(R.string.editor_field_sizes),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = fieldColors,
-                modifier = Modifier.weight(1f),
-            )
-            TextField(
-                value = meta.productTitle,
-                onValueChange = { value ->
-                    viewModel.updateMetadata(reRender = false) { it.copy(productTitle = value) }
-                },
-                label = {
-                    Text(
-                        text = stringResource(R.string.editor_field_product_name),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                placeholder = { Text(stringResource(R.string.editor_field_product_hint), maxLines = 1) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = fieldColors,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
         TextField(
-            value = meta.aiDescription,
+            value = meta.sizeRange,
+            onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(sizeRange = value) } },
+            label = {
+                Text(
+                    text = stringResource(R.string.editor_field_sizes),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        val garmentDescription = meta.aiDescription.ifBlank { meta.productTitle }
+        TextField(
+            value = garmentDescription,
             onValueChange = { value ->
-                viewModel.updateMetadata(reRender = false) { it.copy(aiDescription = value) }
+                viewModel.updateMetadata(reRender = false) {
+                    it.copy(aiDescription = value, productTitle = "")
+                }
             },
             label = {
                 Text(
@@ -916,6 +898,53 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
             shape = RoundedCornerShape(14.dp),
             colors = fieldColors,
             modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text(
+            text = stringResource(R.string.editor_folder_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ModernOptionPill(
+                label = stringResource(R.string.folder_unfiled),
+                selected = state.targetFolderId == null,
+                onClick = { viewModel.setEditorFolder(null) },
+            )
+            folders.forEach { folder ->
+                ModernOptionPill(
+                    label = "📁 ${folder.name}",
+                    selected = state.targetFolderId == folder.id,
+                    onClick = { viewModel.setEditorFolder(folder.id) },
+                )
+            }
+            ModernOptionPill(
+                label = stringResource(R.string.folder_new_chip),
+                selected = false,
+                onClick = { showNewFolderDialog = true },
+            )
+        }
+    }
+
+    if (showNewFolderDialog) {
+        FolderNameDialog(
+            title = stringResource(R.string.folder_create_title),
+            confirmLabel = stringResource(R.string.folder_create_confirm),
+            initialValue = "",
+            existingFolders = folders,
+            onConfirm = { folderName ->
+                showNewFolderDialog = false
+                viewModel.createFolder(folderName) { created ->
+                    if (created != null) {
+                        viewModel.setEditorFolder(created.id)
+                    }
+                }
+            },
+            onDismiss = { showNewFolderDialog = false },
         )
     }
 }

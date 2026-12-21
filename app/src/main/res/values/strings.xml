@@ -30,6 +30,44 @@
     <string name="saved_delete_confirm_yes">Sí, borrar</string>
     <string name="saved_delete_confirm_no">Cancelar</string>
 
+    <!-- Photo Folders & Bulk Actions -->
+    <string name="folder_all">Todas</string>
+    <string name="folder_unfiled">Sin carpeta</string>
+    <string name="folder_new_chip">+ Nueva</string>
+    <string name="folder_create_title">Nueva carpeta</string>
+    <string name="folder_create_confirm">Crear carpeta</string>
+    <string name="folder_rename_title">Cambiar nombre</string>
+    <string name="folder_rename_confirm">Guardar nombre</string>
+    <string name="folder_name_hint">Ej: Navidad, Conjuntos, Ofertas</string>
+    <string name="folder_error_empty">Escribe un nombre para la carpeta.</string>
+    <string name="folder_error_duplicate">Ya existe una carpeta con ese nombre.</string>
+    <string name="folder_btn_move">Mover</string>
+    <string name="folder_btn_select">Seleccionar</string>
+    <string name="folder_btn_done">Listo</string>
+    <string name="folder_btn_options">Carpeta</string>
+    <string name="folder_btn_select_all">Todas</string>
+    <string name="folder_btn_clear_sel">Ninguna</string>
+    <string name="folder_selected_count">%1$d elegidas</string>
+    <string name="folder_bulk_move">Mover (%1$d)</string>
+    <string name="folder_bulk_share">WhatsApp (%1$d)</string>
+    <string name="folder_share_all">Enviar carpeta (%1$d)</string>
+    <string name="folder_move_single_title">Mover foto a carpeta</string>
+    <string name="folder_move_bulk_title">Mover %1$d fotos a carpeta</string>
+    <string name="folder_move_body">Elige la carpeta donde quieres guardar tus fotos.</string>
+    <string name="folder_create_and_move">+ Crear carpeta nueva</string>
+    <string name="folder_options_title">Carpeta: %1$s</string>
+    <string name="folder_option_rename">Cambiar nombre</string>
+    <string name="folder_option_delete">Borrar carpeta</string>
+    <string name="folder_delete_title">¿Borrar carpeta "%1$s"?</string>
+    <string name="folder_delete_body">No se perderá ninguna foto: todas pasarán automáticamente a Sin carpeta.</string>
+    <string name="folder_delete_yes">Sí, borrar carpeta</string>
+    <string name="folder_empty_title">Esta carpeta está vacía</string>
+    <string name="folder_empty_body">Puedes mover fotos aquí desde Todas o guardar nuevas fotos en esta carpeta.</string>
+    <string name="folder_batch_cap_toast">Se enviarán las %1$d fotos más recientes en este lote.</string>
+    <string name="folder_moved_toast">Fotos movidas correctamente</string>
+    <string name="editor_folder_label">Guardar en carpeta</string>
+    <string name="share_folder_chooser_title">Enviar carpeta de productos</string>
+
     <!-- Camera screen -->
     <string name="camera_permission_message">Para sacar fotos de la ropa, primero permite usar la cámara del celular.</string>
     <string name="camera_permission_button">Permitir Cámara</string>
@@ -63,15 +101,13 @@
     <string name="editor_field_regular_hint">59.90</string>
     <string name="editor_field_offer_price">Oferta</string>
     <string name="editor_field_offer_hint">45.00</string>
-    <string name="editor_field_product_name">Prenda</string>
-    <string name="editor_field_product_hint">Ej: Vestido floral</string>
-    <string name="editor_field_description">Descripción para WhatsApp</string>
+    <string name="editor_field_description">Descripción de la prenda</string>
     <string name="editor_field_description_hint">Toca "Describir con IA" o escribe aquí…</string>
     <string name="editor_btn_ai_describe">Describir prenda con IA</string>
     <string name="editor_btn_ai_redesc">Volver a describir con IA</string>
     <string name="editor_ai_loading">Analizando prenda con IA…</string>
-    <string name="editor_ai_done">¡Listo! Nombre y descripción creados con IA</string>
-    <string name="editor_ai_offline">Sin internet: puedes escribir el nombre manualmente</string>
+    <string name="editor_ai_done">¡Listo! Descripción creada con IA</string>
+    <string name="editor_ai_offline">Sin internet: puedes escribir la descripción manualmente</string>
     <string name="editor_ai_error">No se pudo describir ahora. Intenta de nuevo.</string>
     <string name="editor_field_badge">Etiqueta</string>
     <string name="editor_no_badge">Sin etiqueta</string>

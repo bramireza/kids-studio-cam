@@ -4,10 +4,17 @@ import com.tiendakids.studiocam.domain.model.PhotoMetadata
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetCategory
 import com.tiendakids.studiocam.domain.model.PriceFormatter
+import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 
 data class ShareCaptionInput(
     val storeName: String,
     val metadata: PhotoMetadata,
+)
+
+data class FolderCaptionInput(
+    val storeName: String,
+    val folderName: String?,
+    val projects: List<SavedPhotoProject>,
 )
 
 object WhatsAppCaptionBuilder {
@@ -20,14 +27,9 @@ object WhatsAppCaptionBuilder {
 
         lines.add(buildGreeting(store, category, price.isOffer))
 
-        val title = meta.productTitle.trim()
-        if (title.isNotEmpty()) {
-            lines.add("👕 *$title*")
-        }
-
-        val description = meta.aiDescription.trim()
-        if (description.isNotEmpty()) {
-            lines.add("💬 $description")
+        val garmentDescription = meta.aiDescription.trim().ifEmpty { meta.productTitle.trim() }
+        if (garmentDescription.isNotEmpty()) {
+            lines.add("👕 $garmentDescription")
         }
 
         val sizes = meta.sizeRange.trim()
@@ -50,6 +52,46 @@ object WhatsAppCaptionBuilder {
 
         lines.add("")
         lines.add(buildClosingCallToAction(category, price.isOffer))
+        return lines.joinToString("\n")
+    }
+
+    fun buildFolderSummary(input: FolderCaptionInput): String {
+        val store = input.storeName.trim().ifEmpty { "nuestra tienda" }
+        val folder = input.folderName?.trim().orEmpty()
+        val lines = mutableListOf<String>()
+
+        val header = if (folder.isNotEmpty()) {
+            "✨ *Catálogo $folder — $store* ✨"
+        } else {
+            "✨ *Catálogo de $store* ✨"
+        }
+        lines.add(header)
+        lines.add("📸 Te compartimos ${input.projects.size} modelitos disponibles:")
+        lines.add("")
+
+        val maxListed = 15
+        input.projects.take(maxListed).forEachIndexed { idx, project ->
+            val meta = project.metadata
+            val label = meta.aiDescription.trim()
+                .ifEmpty { meta.productTitle.trim() }
+                .ifEmpty { PresetCatalog.byId(meta.preset).displayName }
+                .take(75)
+            val price = PriceFormatter.resolve(meta.regularPrice, meta.offerPrice)
+            val parts = buildList {
+                add(label)
+                meta.sizeRange.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
+                price.mainPrice?.let { add("*$it*") }
+            }
+            lines.add("${idx + 1}. ${parts.joinToString(" • ")}")
+        }
+
+        val remaining = input.projects.size - maxListed
+        if (remaining > 0) {
+            lines.add("… y $remaining modelitos más en las fotos.")
+        }
+
+        lines.add("")
+        lines.add("📲 ¡Escríbenos con la foto que te gustó para separar tu talla!")
         return lines.joinToString("\n")
     }
 

@@ -11,6 +11,7 @@ import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.data.AppUpdateManager
 import com.tiendakids.studiocam.data.ExportRequest
 import com.tiendakids.studiocam.data.MediaStoreExporter
+import com.tiendakids.studiocam.data.PhotoFolderRepository
 import com.tiendakids.studiocam.data.PhotoProjectRepository
 import com.tiendakids.studiocam.data.SaveProjectRequest
 import com.tiendakids.studiocam.data.StoreConfigRepository
@@ -18,12 +19,16 @@ import com.tiendakids.studiocam.data.ai.GarmentAiDescriber
 import com.tiendakids.studiocam.domain.ai.GarmentAiResult
 import com.tiendakids.studiocam.domain.imaging.EnhancementMode
 import com.tiendakids.studiocam.domain.model.AspectRatioFormat
+import com.tiendakids.studiocam.domain.model.FolderCatalogRules
+import com.tiendakids.studiocam.domain.model.FolderFilter
+import com.tiendakids.studiocam.domain.model.PhotoFolder
 import com.tiendakids.studiocam.domain.model.PhotoMetadata
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetId
 import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 import com.tiendakids.studiocam.domain.model.StoreConfig
 import com.tiendakids.studiocam.domain.model.ValidationResult
+import com.tiendakids.studiocam.domain.share.FolderCaptionInput
 import com.tiendakids.studiocam.domain.share.ShareCaptionInput
 import com.tiendakids.studiocam.domain.share.WhatsAppCaptionBuilder
 import com.tiendakids.studiocam.domain.update.ReleaseInfo
@@ -47,6 +52,7 @@ import kotlinx.coroutines.withContext
 
 data class EditorUiState(
     val activeProjectId: String? = null,
+    val targetFolderId: String? = null,
     val isProcessing: Boolean = false,
     val isDescribingAi: Boolean = false,
     val previewBitmap: Bitmap? = null,
@@ -68,6 +74,7 @@ sealed interface UpdateUiState {
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
     private val configRepository = StoreConfigRepository(application)
     private val projectRepository = PhotoProjectRepository(application)
+    private val folderRepository = PhotoFolderRepository(application)
     private val cutoutProcessor = SubjectCutoutProcessor()
     private val enhancer = GarmentPhotoEnhancer()
     private val renderer = TemplateCanvasRenderer(application)
@@ -90,6 +97,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _savedProjects = MutableStateFlow<List<SavedPhotoProject>>(emptyList())
     val savedProjects: StateFlow<List<SavedPhotoProject>> = _savedProjects.asStateFlow()
 
+    private val _folders = MutableStateFlow<List<PhotoFolder>>(emptyList())
+    val folders: StateFlow<List<PhotoFolder>> = _folders.asStateFlow()
+
+    private val _activeFolderFilter = MutableStateFlow<FolderFilter>(FolderFilter.All)
+    val activeFolderFilter: StateFlow<FolderFilter> = _activeFolderFilter.asStateFlow()
+
     private val _editorState = MutableStateFlow(EditorUiState())
     val editorState: StateFlow<EditorUiState> = _editorState.asStateFlow()
 
@@ -107,7 +120,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var renderJob: Job? = null
 
     init {
-        viewModelScope.launch { refreshSavedProjects() }
+        viewModelScope.launch {
+            refreshFolders()
+            refreshSavedProjects()
+        }
         viewModelScope.launch {
             storeConfig.collectLatest { config ->
                 _selectedPreset.value = config.defaultPreset
@@ -136,9 +152,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             rawCutout = null
             lastSavedProject = null
 
+            val defaultFolderId = (_activeFolderFilter.value as? FolderFilter.Specific)?.folderId
             _editorState.update {
                 it.copy(
                     activeProjectId = null,
+                    targetFolderId = defaultFolderId,
                     isProcessing = true,
                     isDescribingAi = false,
                     previewBitmap = null,
@@ -172,6 +190,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _editorState.update {
                 it.copy(
                     activeProjectId = project.id,
+                    targetFolderId = project.folderId,
                     isProcessing = true,
                     isDescribingAi = false,
                     previewBitmap = null,
@@ -223,10 +242,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             when (val result = aiDescriber.describe(sourceBitmap, category)) {
                 is GarmentAiResult.Success -> {
+                    val generated = result.suggestion.description.ifBlank { result.suggestion.title }
                     _editorState.update { current ->
                         val updatedMeta = current.metadata.copy(
-                            productTitle = result.suggestion.title.ifBlank { current.metadata.productTitle },
-                            aiDescription = result.suggestion.description.ifBlank { current.metadata.aiDescription },
+                            productTitle = "",
+                            aiDescription = generated.ifBlank { current.metadata.aiDescription },
                         )
                         current.copy(
                             isDescribingAi = false,
@@ -291,6 +311,89 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             ),
         )
         return exporter.buildShareIntent(imageUri = uri, caption = caption)
+    }
+
+    fun setEditorFolder(folderId: String?) {
+        _editorState.update { it.copy(targetFolderId = folderId, isDirty = true, savedConfirmation = null) }
+    }
+
+    fun selectFolderFilter(filter: FolderFilter) {
+        _activeFolderFilter.value = filter
+    }
+
+    fun createFolder(name: String, onResult: (PhotoFolder?) -> Unit = {}) {
+        viewModelScope.launch {
+            val created = folderRepository.create(name)
+            if (created != null) {
+                refreshFolders()
+            }
+            onResult(created)
+        }
+    }
+
+    fun renameFolder(folderId: String, newName: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = folderRepository.rename(folderId, newName)
+            if (ok) {
+                refreshFolders()
+            }
+            onResult(ok)
+        }
+    }
+
+    fun deleteFolder(folderId: String) {
+        viewModelScope.launch {
+            projectRepository.clearFolderFromAll(folderId)
+            folderRepository.delete(folderId)
+            if ((_activeFolderFilter.value as? FolderFilter.Specific)?.folderId == folderId) {
+                _activeFolderFilter.value = FolderFilter.All
+            }
+            if (_editorState.value.targetFolderId == folderId) {
+                _editorState.update { it.copy(targetFolderId = null) }
+            }
+            refreshFolders()
+            refreshSavedProjects()
+        }
+    }
+
+    fun moveProjectsToFolder(
+        projectIds: Set<String>,
+        targetFolderId: String?,
+        onDone: () -> Unit = {},
+    ) {
+        if (projectIds.isEmpty()) return
+        viewModelScope.launch {
+            projectRepository.moveProjects(projectIds, targetFolderId)
+            val activeId = _editorState.value.activeProjectId
+            if (activeId != null && activeId in projectIds) {
+                _editorState.update { it.copy(targetFolderId = targetFolderId) }
+            }
+            if (lastSavedProject?.id in projectIds) {
+                lastSavedProject = lastSavedProject?.copy(folderId = targetFolderId)
+            }
+            refreshSavedProjects()
+            onDone()
+        }
+    }
+
+    fun buildShareIntentForProjects(
+        projects: List<SavedPhotoProject>,
+        folderName: String?,
+    ): Intent? {
+        if (projects.isEmpty()) return null
+        if (projects.size == 1) {
+            return buildShareIntentForProject(projects.first())
+        }
+        val batch = projects.take(FolderCatalogRules.MAX_SHARE_BATCH)
+        val uris = batch.map { projectRepository.shareUriFor(it) }
+        val caption = WhatsAppCaptionBuilder.buildFolderSummary(
+            FolderCaptionInput(
+                storeName = storeConfig.value.storeName,
+                folderName = folderName,
+                projects = batch,
+            ),
+        )
+        return exporter.buildMultiShareIntent(imageUris = uris, caption = caption)
     }
 
     fun deleteSavedProject(projectId: String) {
@@ -416,6 +519,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         cutoutBitmap = baseCutout,
                         renderedBitmap = fullRes,
                         metadata = metadata,
+                        folderId = _editorState.value.targetFolderId,
                     ),
                 )
                 if (exportToPhoneGallery) {
@@ -449,6 +553,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private suspend fun refreshSavedProjects() {
         _savedProjects.value = projectRepository.listAll()
+    }
+
+    private suspend fun refreshFolders() {
+        _folders.value = folderRepository.listAll()
     }
 
     private suspend fun rebuildGalleryPreviews(config: StoreConfig) {

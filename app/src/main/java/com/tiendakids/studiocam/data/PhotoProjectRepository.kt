@@ -21,6 +21,7 @@ data class SaveProjectRequest(
     val cutoutBitmap: Bitmap,
     val renderedBitmap: Bitmap,
     val metadata: PhotoMetadata,
+    val folderId: String? = null,
 )
 
 class PhotoProjectRepository(private val context: Context) {
@@ -50,7 +51,12 @@ class PhotoProjectRepository(private val context: Context) {
             request.renderedBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
         }
 
-        val json = encodeMeta(id = id, createdAtMillis = now, metadata = request.metadata)
+        val json = encodeMeta(
+            id = id,
+            createdAtMillis = now,
+            metadata = request.metadata,
+            folderId = request.folderId,
+        )
         metaFile.writeText(json.toString())
 
         SavedPhotoProject(
@@ -59,7 +65,40 @@ class PhotoProjectRepository(private val context: Context) {
             metadata = request.metadata,
             renderedPath = renderedFile.absolutePath,
             cutoutPath = cutoutFile.absolutePath,
+            folderId = request.folderId,
         )
+    }
+
+    suspend fun moveProjects(projectIds: Set<String>, targetFolderId: String?) = withContext(Dispatchers.IO) {
+        if (projectIds.isEmpty()) return@withContext
+        projectIds.forEach { id ->
+            val metaFile = File(File(rootDir, id), "meta.json")
+            if (!metaFile.exists()) return@forEach
+            runCatching {
+                val json = JSONObject(metaFile.readText())
+                if (targetFolderId.isNullOrBlank()) {
+                    json.remove("folderId")
+                } else {
+                    json.put("folderId", targetFolderId)
+                }
+                metaFile.writeText(json.toString())
+            }
+        }
+    }
+
+    suspend fun clearFolderFromAll(folderId: String) = withContext(Dispatchers.IO) {
+        val dirs = rootDir.listFiles()?.filter { it.isDirectory } ?: return@withContext
+        dirs.forEach { dir ->
+            val metaFile = File(dir, "meta.json")
+            if (!metaFile.exists()) return@forEach
+            runCatching {
+                val json = JSONObject(metaFile.readText())
+                if (json.optString("folderId", "") == folderId) {
+                    json.remove("folderId")
+                    metaFile.writeText(json.toString())
+                }
+            }
+        }
     }
 
     suspend fun loadCutout(project: SavedPhotoProject): Bitmap? = withContext(Dispatchers.IO) {
@@ -114,14 +153,23 @@ class PhotoProjectRepository(private val context: Context) {
                 metadata = meta,
                 renderedPath = renderedFile.absolutePath,
                 cutoutPath = cutoutFile.absolutePath,
+                folderId = json.optString("folderId", "").ifBlank { null },
             )
         }.getOrNull()
     }
 
-    private fun encodeMeta(id: String, createdAtMillis: Long, metadata: PhotoMetadata): JSONObject =
+    private fun encodeMeta(
+        id: String,
+        createdAtMillis: Long,
+        metadata: PhotoMetadata,
+        folderId: String?,
+    ): JSONObject =
         JSONObject().apply {
             put("id", id)
             put("createdAtMillis", createdAtMillis)
+            if (!folderId.isNullOrBlank()) {
+                put("folderId", folderId)
+            }
             put("productTitle", metadata.productTitle)
             put("aiDescription", metadata.aiDescription)
             put("sizeRange", metadata.sizeRange)

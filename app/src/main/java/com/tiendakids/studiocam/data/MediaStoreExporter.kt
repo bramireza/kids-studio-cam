@@ -1,5 +1,6 @@
 package com.tiendakids.studiocam.data
 
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -73,8 +74,29 @@ class MediaStoreExporter(private val context: Context) {
             if (caption.isNotBlank()) {
                 putExtra(Intent.EXTRA_TEXT, caption)
             }
+            clipData = ClipData.newRawUri("", imageUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(sendIntent, context.getString(R.string.share_chooser_title))
+    }
+
+    fun buildMultiShareIntent(imageUris: List<Uri>, caption: String): Intent {
+        if (imageUris.size == 1) {
+            return buildShareIntent(imageUris.first(), caption)
+        }
+        val uriList = ArrayList(imageUris)
+        val clip = ClipData.newRawUri("", uriList.first()).apply {
+            uriList.drop(1).forEach { uri -> addItem(ClipData.Item(uri)) }
+        }
+        val sendIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "image/jpeg"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uriList)
+            if (caption.isNotBlank()) {
+                putExtra(Intent.EXTRA_TEXT, caption)
+            }
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return Intent.createChooser(sendIntent, context.getString(R.string.share_folder_chooser_title))
     }
 }

@@ -23,4 +23,5 @@ data class SavedPhotoProject(
     val metadata: PhotoMetadata,
     val renderedPath: String,
     val cutoutPath: String,
+    val folderId: String? = null,
 )
