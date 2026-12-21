@@ -6,17 +6,19 @@ import org.junit.Test
 
 class PresetCatalogTest {
     @Test
-    fun `catalog exposes all twelve presets`() {
+    fun `catalog exposes all twenty-eight photographic presets`() {
         val all = PresetCatalog.all()
-        assertEquals(12, all.size)
+        assertEquals(28, all.size)
         assertEquals(PresetId.entries.toSet(), all.map { it.id }.toSet())
     }
 
     @Test
-    fun `category filters split colorful and boutique presets cleanly`() {
-        assertEquals(8, PresetCatalog.byCategory(PresetCategory.COLORFUL).size)
+    fun `category filters split colorful, boutique, christmas, and new year cleanly`() {
+        assertEquals(12, PresetCatalog.byCategory(PresetCategory.COLORFUL).size)
         assertEquals(4, PresetCatalog.byCategory(PresetCategory.BOUTIQUE).size)
-        assertEquals(12, PresetCatalog.byCategory(null).size)
+        assertEquals(6, PresetCatalog.byCategory(PresetCategory.CHRISTMAS).size)
+        assertEquals(6, PresetCatalog.byCategory(PresetCategory.NEW_YEAR).size)
+        assertEquals(28, PresetCatalog.byCategory(null).size)
     }
 
     @Test

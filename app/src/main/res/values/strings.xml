@@ -1,27 +1,30 @@
 <resources>
     <string name="app_name">Tienda Kids Studio</string>
 
-    <!-- Bottom Navigation -->
+    <!-- Bottom Navigation (short 1-word labels for large system fonts) -->
     <string name="nav_styles">Estilos</string>
-    <string name="nav_my_photos">Mis Fotos</string>
-    <string name="nav_store">Mi Tienda</string>
+    <string name="nav_my_photos">Fotos</string>
+    <string name="nav_store">Tienda</string>
 
     <!-- Styles Gallery (Home) -->
     <string name="gallery_title">Estilos</string>
     <string name="gallery_filter_all">Todos</string>
     <string name="gallery_filter_colorful">Coloridos</string>
     <string name="gallery_filter_boutique">Boutique</string>
-    <string name="gallery_cta_camera">Sacar Foto • %1$s</string>
+    <string name="gallery_filter_christmas">Navidad</string>
+    <string name="gallery_filter_new_year">Año Nuevo</string>
+    <string name="gallery_cta_camera">Sacar Foto</string>
     <string name="gallery_cta_pick">Galería</string>
     <string name="gallery_selected_badge">Elegido</string>
 
     <!-- Saved Photos Library (Mis Fotos) -->
-    <string name="saved_title">Mis Fotos Editadas</string>
+    <string name="saved_title">Mis Fotos</string>
     <string name="saved_empty_title">Todavía no guardaste fotos</string>
-    <string name="saved_empty_body">Cuando guardes o compartas una foto, aparecerá aquí para reenviarla por WhatsApp o cambiarle el estilo cuando quieras.</string>
+    <string name="saved_empty_body">Cuando guardes una foto, aparecerá aquí para verla en grande, enviarla por WhatsApp o cambiarle el fondo.</string>
     <string name="saved_btn_share">WhatsApp</string>
     <string name="saved_btn_edit">Editar</string>
     <string name="saved_btn_delete">Borrar</string>
+    <string name="saved_btn_close">Cerrar</string>
     <string name="saved_delete_confirm_title">¿Borrar esta foto?</string>
     <string name="saved_delete_confirm_body">Se quitará de Mis Fotos dentro de la app.</string>
     <string name="saved_delete_confirm_yes">Sí, borrar</string>
@@ -30,40 +33,54 @@
     <!-- Camera screen -->
     <string name="camera_permission_message">Para sacar fotos de la ropa, primero permite usar la cámara del celular.</string>
     <string name="camera_permission_button">Permitir Cámara</string>
-    <string name="camera_guide_box">Coloca la prenda aquí adentro</string>
-    <string name="camera_tip_ready">Toca la prenda para enfocar y presiona Sacar Foto</string>
+    <string name="camera_tip_ready">Toca la prenda para enfocar</string>
     <string name="camera_tip_low_light">Poca luz: toca aquí para prender la luz</string>
-    <string name="camera_taking_photo">Tomando foto...</string>
+    <string name="camera_captured_freeze">¡Foto tomada! Preparando...</string>
     <string name="camera_btn_styles">Estilos</string>
     <string name="camera_btn_gallery">Galería</string>
-    <string name="camera_btn_shutter">Sacar Foto</string>
-    <string name="camera_btn_store">Mi Tienda</string>
+    <string name="camera_btn_shutter">Tomar foto</string>
+    <string name="camera_btn_store">Tienda</string>
     <string name="camera_btn_flash_on">Luz: Sí</string>
-    <string name="camera_btn_flash_off">Luz: No</string>
+    <string name="camera_btn_flash_off">Luz</string>
 
     <!-- One-Screen Editor -->
-    <string name="editor_title">Preparar Foto</string>
+    <string name="editor_title">Editar</string>
     <string name="editor_back">Volver</string>
-    <string name="editor_processing">Recortando prenda y mejorando colores...</string>
-    <string name="editor_saving">Guardando en Mis Fotos y Galería...</string>
+    <string name="editor_status_unsaved">Sin guardar</string>
+    <string name="editor_status_saved">Guardada</string>
+    <string name="editor_processing">Recortando prenda y mejorando luz...</string>
+    <string name="editor_saving">Guardando tu foto...</string>
     <string name="editor_preparing_share">Preparando para WhatsApp...</string>
-    <string name="editor_saved_ok">¡Guardada en Mis Fotos y Galería!</string>
-    <string name="editor_tab_style">Estilo</string>
-    <string name="editor_tab_light">Luz y Tamaño</string>
-    <string name="editor_tab_price">Tallas y S/</string>
-    <string name="editor_btn_smaller">Más chica</string>
+    <string name="editor_saved_ok">¡Foto guardada en tu Galería y en Mis Fotos!</string>
+    <string name="editor_tab_style">Fondo</string>
+    <string name="editor_tab_light">Luz</string>
+    <string name="editor_tab_price">Precio</string>
+    <string name="editor_btn_smaller">Chica</string>
     <string name="editor_btn_center">Centrar</string>
-    <string name="editor_btn_larger">Más grande</string>
+    <string name="editor_btn_larger">Grande</string>
     <string name="editor_field_sizes">Tallas</string>
     <string name="editor_field_regular_price">Precio (S/)</string>
-    <string name="editor_field_regular_hint">Ej: 59.90</string>
+    <string name="editor_field_regular_hint">59.90</string>
     <string name="editor_field_offer_price">Oferta (S/)</string>
-    <string name="editor_field_offer_hint">Ej: 45.00</string>
+    <string name="editor_field_offer_hint">45.00</string>
     <string name="editor_field_badge">Etiqueta</string>
     <string name="editor_no_badge">Sin etiqueta</string>
     <string name="editor_btn_save">Guardar</string>
     <string name="editor_btn_share">WhatsApp</string>
     <string name="editor_preview_cd">Vista previa de la foto de producto</string>
+
+    <!-- Unsaved exit guard & Saved Success Preview -->
+    <string name="editor_unsaved_title">¿Guardar foto antes de salir?</string>
+    <string name="editor_unsaved_body">Todavía no guardaste los cambios de esta foto.</string>
+    <string name="editor_unsaved_save_exit">Guardar y salir</string>
+    <string name="editor_unsaved_discard">Salir sin guardar</string>
+    <string name="editor_unsaved_stay">Seguir editando</string>
+    <string name="saved_sheet_title">¡Foto lista y guardada!</string>
+    <string name="saved_sheet_subtitle">Ya está en tu Galería y en Mis Fotos.</string>
+    <string name="saved_sheet_whatsapp">Enviar por WhatsApp</string>
+    <string name="saved_sheet_another">Tomar otra foto</string>
+    <string name="saved_sheet_library">Ver en Mis Fotos</string>
+    <string name="saved_sheet_keep_editing">Seguir editando</string>
 
     <!-- Store settings screen -->
     <string name="settings_title">Mi Tienda</string>

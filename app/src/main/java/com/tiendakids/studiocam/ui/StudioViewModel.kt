@@ -19,10 +19,11 @@ import com.tiendakids.studiocam.domain.model.AspectRatioFormat
 import com.tiendakids.studiocam.domain.model.PhotoMetadata
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetId
-import com.tiendakids.studiocam.domain.model.PriceFormatter
 import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 import com.tiendakids.studiocam.domain.model.StoreConfig
 import com.tiendakids.studiocam.domain.model.ValidationResult
+import com.tiendakids.studiocam.domain.share.ShareCaptionInput
+import com.tiendakids.studiocam.domain.share.WhatsAppCaptionBuilder
 import com.tiendakids.studiocam.domain.update.ReleaseInfo
 import com.tiendakids.studiocam.domain.update.UpdateDecision
 import com.tiendakids.studiocam.imaging.GarmentPhotoEnhancer
@@ -49,6 +50,7 @@ data class EditorUiState(
     val metadata: PhotoMetadata = PhotoMetadata(),
     val statusMessage: String? = null,
     val isDirty: Boolean = true,
+    val savedConfirmation: SavedPhotoProject? = null,
 )
 
 sealed interface UpdateUiState {
@@ -75,7 +77,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         initialValue = StoreConfig(),
     )
 
-    private val _selectedPreset = MutableStateFlow(PresetId.BOUTIQUE_PASTEL)
+    private val _selectedPreset = MutableStateFlow(PresetId.ROSA_MADERA)
     val selectedPreset: StateFlow<PresetId> = _selectedPreset.asStateFlow()
 
     private val _galleryPreviews = MutableStateFlow<Map<PresetId, Bitmap>>(emptyMap())
@@ -138,6 +140,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     metadata = initialMetadata,
                     statusMessage = getApplication<Application>().getString(R.string.editor_processing),
                     isDirty = true,
+                    savedConfirmation = null,
                 )
             }
 
@@ -169,6 +172,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     metadata = project.metadata,
                     statusMessage = getApplication<Application>().getString(R.string.editor_processing),
                     isDirty = false,
+                    savedConfirmation = null,
                 )
             }
             onLoaded()
@@ -186,7 +190,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateMetadata(debounce: Boolean = false, transform: (PhotoMetadata) -> PhotoMetadata) {
         val next = transform(_editorState.value.metadata)
-        _editorState.update { it.copy(metadata = next, isDirty = true) }
+        _editorState.update { it.copy(metadata = next, isDirty = true, savedConfirmation = null) }
         val baseCutout = rawCutout ?: return
 
         renderJob?.cancel()
@@ -197,8 +201,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun saveToLibraryAndGallery() {
-        persistProject(exportToPhoneGallery = true, onReady = null)
+    fun saveAndShowPreview() {
+        persistProject(exportToPhoneGallery = true, showConfirmationSheet = true, onReady = null)
+    }
+
+    fun saveAndExit(onDone: () -> Unit) {
+        persistProject(exportToPhoneGallery = true, showConfirmationSheet = false) {
+            onDone()
+        }
+    }
+
+    fun dismissSavedConfirmation() {
+        _editorState.update { it.copy(savedConfirmation = null) }
     }
 
     fun shareWithoutDuplicateDownload(onReadyIntent: (Intent) -> Unit) {
@@ -207,25 +221,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             onReadyIntent(buildShareIntentForProject(current))
             return
         }
-        persistProject(exportToPhoneGallery = false) { saved ->
+        persistProject(exportToPhoneGallery = false, showConfirmationSheet = false) { saved ->
             onReadyIntent(buildShareIntentForProject(saved))
         }
     }
 
     fun buildShareIntentForProject(project: SavedPhotoProject): Intent {
         val uri = projectRepository.shareUriFor(project)
-        val price = PriceFormatter.resolve(project.metadata.regularPrice, project.metadata.offerPrice)
-        val priceCaption = when {
-            price.strikethroughPrice != null && price.mainPrice != null ->
-                "Antes ${price.strikethroughPrice} • Ahora ${price.mainPrice}"
-            price.mainPrice != null -> price.mainPrice
-            else -> ""
-        }
-        val caption = listOf(
-            storeConfig.value.storeName,
-            project.metadata.sizeRange,
-            priceCaption,
-        ).filter { it.isNotBlank() }.joinToString(" • ")
+        val caption = WhatsAppCaptionBuilder.build(
+            ShareCaptionInput(
+                storeName = storeConfig.value.storeName,
+                metadata = project.metadata,
+            ),
+        )
         return exporter.buildShareIntent(imageUri = uri, caption = caption)
     }
 
@@ -316,6 +324,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun persistProject(
         exportToPhoneGallery: Boolean,
+        showConfirmationSheet: Boolean,
         onReady: ((SavedPhotoProject) -> Unit)?,
     ) {
         val baseCutout = rawCutout ?: return
@@ -366,7 +375,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         activeProjectId = saved.id,
                         isProcessing = false,
                         isDirty = false,
-                        statusMessage = if (exportToPhoneGallery) app.getString(R.string.editor_saved_ok) else null,
+                        statusMessage = null,
+                        savedConfirmation = if (showConfirmationSheet) saved else null,
                     )
                 }
                 onReady?.invoke(saved)
@@ -387,36 +397,40 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private suspend fun rebuildGalleryPreviews(config: StoreConfig) {
         val logo = loadLogoIfNeeded(config.logoUri)
-        val previews = withContext(Dispatchers.Default) {
-            val sample = BitmapFactory.decodeResource(
+        val sample = withContext(Dispatchers.Default) {
+            BitmapFactory.decodeResource(
                 getApplication<Application>().resources,
                 R.drawable.sample_garment,
             )
-            val result = linkedMapOf<PresetId, Bitmap>()
-            for (preset in PresetCatalog.all()) {
+        }
+        val map = linkedMapOf<PresetId, Bitmap>()
+        for (preset in PresetCatalog.all()) {
+            val bmp = withContext(Dispatchers.Default) {
                 val sampleMeta = PhotoMetadata(
                     productTitle = "Conjunto Algodón",
                     sizeRange = "Tallas 2 al 8",
                     regularPrice = "59.90",
-                    offerPrice = if (preset.id == PresetId.CORAL_MENTA) "45.00" else "",
+                    offerPrice = if (preset.id == PresetId.CORAL_DURAZNO) "45.00" else "",
                     badgeText = preset.defaultBadge,
                     preset = preset.id,
                     format = AspectRatioFormat.SQUARE_1_1,
                 )
-                result[preset.id] = renderer.render(
+                renderer.render(
                     RenderCompositionRequest(
                         cutoutBitmap = sample,
                         config = config,
                         metadata = sampleMeta,
                         logoBitmap = logo,
-                        previewScaleDown = 0.34f,
+                        previewScaleDown = 0.22f,
                     ),
                 )
             }
-            sample.recycle()
-            result
+            map[preset.id] = bmp
+            if (map.size % 4 == 0 || map.size == PresetCatalog.all().size) {
+                _galleryPreviews.value = map.toMap()
+            }
         }
-        _galleryPreviews.value = previews
+        sample.recycle()
     }
 
     private suspend fun getOrEnhance(cutout: Bitmap, mode: EnhancementMode): Bitmap {

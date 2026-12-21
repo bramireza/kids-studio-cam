@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.util.LruCache
 import androidx.annotation.DrawableRes
 import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.domain.layout.RectFModel
@@ -19,29 +20,46 @@ internal data class FrameDrawRequest(
 )
 
 internal object BackgroundPainter {
-    private val cache = mutableMapOf<PresetId, Bitmap>()
+    private val cache = LruCache<PresetId, Bitmap>(8)
 
     @DrawableRes
     fun drawableFor(presetId: PresetId): Int = when (presetId) {
+        PresetId.ROSA_MADERA -> R.drawable.bg_rosa_madera
+        PresetId.SOL_MARGARITAS -> R.drawable.bg_sol_margaritas
+        PresetId.LILA_ESTUDIO -> R.drawable.bg_lila_estudio
+        PresetId.CIELO_TURQUESA -> R.drawable.bg_cielo_turquesa
+        PresetId.CORAL_DURAZNO -> R.drawable.bg_coral_durazno
+        PresetId.TERRAZZO_PASTEL -> R.drawable.bg_terrazzo_pastel
+        PresetId.MENTA_MADERA -> R.drawable.bg_menta_madera
+        PresetId.CORAL_SOLAR -> R.drawable.bg_coral_solar
+        PresetId.JARDIN_PASTEL -> R.drawable.bg_jardin_pastel
+        PresetId.LILA_MADERA -> R.drawable.bg_lila_madera
+        PresetId.ACUARELA_ARCOIRIS -> R.drawable.bg_acuarela_arcoiris
+        PresetId.ATARDECER_PASTEL -> R.drawable.bg_atardecer_pastel
         PresetId.BOUTIQUE_PASTEL -> R.drawable.bg_boutique_pastel
         PresetId.LINO_LISO_MADERA -> R.drawable.bg_lino_liso_madera
-        PresetId.SOL_MANTEQUILLA -> R.drawable.bg_sol_mantequilla
-        PresetId.LAVANDA_SUENO -> R.drawable.bg_lavanda_sueno
-        PresetId.FRESA_CREMA -> R.drawable.bg_fresa_crema
-        PresetId.ARCOIRIS_BOHO -> R.drawable.bg_arcoiris_boho
-        PresetId.VICHY_PASTEL -> R.drawable.bg_vichy_pastel
-        PresetId.CORAL_MENTA -> R.drawable.bg_coral_menta
         PresetId.NUBE_CELESTE -> R.drawable.bg_nube_celeste
         PresetId.DURAZNO_ARENA -> R.drawable.bg_durazno_arena
-        PresetId.MENTA_ALGODON -> R.drawable.bg_menta_algodon
-        PresetId.ESTUDIO_CALIDO -> R.drawable.bg_estudio_calido
+        PresetId.NAV_PINO_MADERA -> R.drawable.bg_nav_pino_madera
+        PresetId.NAV_ROJO_FESTIVO -> R.drawable.bg_nav_rojo_festivo
+        PresetId.NAV_NIEVE_BLANCA -> R.drawable.bg_nav_nieve_blanca
+        PresetId.NAV_GALLETA_CANELA -> R.drawable.bg_nav_galleta_canela
+        PresetId.NAV_BOSQUE_DORADO -> R.drawable.bg_nav_bosque_dorado
+        PresetId.NAV_PASTEL -> R.drawable.bg_nav_pastel
+        PresetId.NY_DORADO_CREMA -> R.drawable.bg_ny_dorado_crema
+        PresetId.NY_NOCHE_DORADA -> R.drawable.bg_ny_noche_dorada
+        PresetId.NY_CHAMPAGNE_PERLA -> R.drawable.bg_ny_champagne_perla
+        PresetId.NY_BLANCO_PLATA -> R.drawable.bg_ny_blanco_plata
+        PresetId.NY_AMARILLO_SUERTE -> R.drawable.bg_ny_amarillo_suerte
+        PresetId.NY_FIESTA_BRILLO -> R.drawable.bg_ny_fiesta_brillo
     }
 
     fun drawBackground(canvas: Canvas, context: Context, preset: PresetDefinition) {
         val bitmap = synchronized(cache) {
-            cache.getOrPut(preset.id) {
-                BitmapFactory.decodeResource(context.resources, drawableFor(preset.id))
-            }
+            cache.get(preset.id) ?: BitmapFactory.decodeResource(
+                context.resources,
+                drawableFor(preset.id),
+            ).also { cache.put(preset.id, it) }
         }
         drawCenterCropped(canvas, bitmap)
     }

@@ -25,8 +25,8 @@ android {
         applicationId = "com.tiendakids.studiocam"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         buildConfigField("String", "UPDATE_BASE_URL", "\"https://tienda-kids-studio.pages.dev\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

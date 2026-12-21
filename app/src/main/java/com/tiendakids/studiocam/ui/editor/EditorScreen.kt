@@ -1,5 +1,7 @@
 package com.tiendakids.studiocam.ui.editor
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -12,8 +14,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -25,14 +29,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +52,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -50,6 +60,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +79,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,12 +88,17 @@ import com.tiendakids.studiocam.domain.imaging.EnhancementMode
 import com.tiendakids.studiocam.domain.model.AspectRatioFormat
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetDefinition
+import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 import com.tiendakids.studiocam.imaging.BackgroundPainter
 import com.tiendakids.studiocam.ui.StudioViewModel
 import com.tiendakids.studiocam.ui.theme.LocalStudioColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class EditorCallbacks(
     val onBack: () -> Unit,
+    val onTakeAnother: () -> Unit,
+    val onOpenSavedPhotos: () -> Unit,
     val onOpenSettings: () -> Unit,
 )
 
@@ -94,8 +112,23 @@ fun EditorScreen(
 ) {
     val state by viewModel.editorState.collectAsState()
     val context = LocalContext.current
+    val studioColors = LocalStudioColors.current
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showUnsavedDialog by remember { mutableStateOf(false) }
+
+    val handleExit: () -> Unit = {
+        if (state.isDirty && state.previewBitmap != null) {
+            showUnsavedDialog = true
+        } else {
+            callbacks.onBack()
+        }
+    }
+
+    // Intercept Android Back gesture so Mom never loses unsaved edits!
+    BackHandler(enabled = state.savedConfirmation == null) {
+        handleExit()
+    }
 
     LaunchedEffect(state.statusMessage) {
         val message = state.statusMessage ?: return@LaunchedEffect
@@ -103,6 +136,27 @@ fun EditorScreen(
             snackbarHostState.showSnackbar(message)
             viewModel.clearStatusMessage()
         }
+    }
+
+    // Full-screen celebratory saved preview when Mom taps "Guardar"!
+    val confirmedProject = state.savedConfirmation
+    if (confirmedProject != null) {
+        SavedPhotoConfirmationScreen(
+            project = confirmedProject,
+            onShareWhatsApp = {
+                context.startActivity(viewModel.buildShareIntentForProject(confirmedProject))
+            },
+            onTakeAnother = {
+                viewModel.dismissSavedConfirmation()
+                callbacks.onTakeAnother()
+            },
+            onOpenLibrary = {
+                viewModel.dismissSavedConfirmation()
+                callbacks.onOpenSavedPhotos()
+            },
+            onKeepEditing = { viewModel.dismissSavedConfirmation() },
+        )
+        return
     }
 
     Scaffold(
@@ -116,7 +170,7 @@ fun EditorScreen(
                 .padding(padding)
                 .statusBarsPadding(),
         ) {
-            // Minimal modern top controls
+            // Top bar with crystal-clear Save Status Pill ("Sin guardar" vs "✓ Guardada")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -131,7 +185,7 @@ fun EditorScreen(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = callbacks.onBack),
+                        .clickable(onClick = handleExit),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -142,39 +196,42 @@ fun EditorScreen(
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.editor_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                // Clear status badge so Mom ALWAYS knows if her edit is saved
+                Surface(
+                    color = if (state.isDirty) Color(0xFFFFF0D9) else Color(0xFFDDF5E6),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (state.isDirty) R.string.editor_status_unsaved else R.string.editor_status_saved,
+                        ),
+                        color = if (state.isDirty) Color(0xFF9A4D00) else Color(0xFF146B34),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
 
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = CircleShape,
                     shadowElevation = 3.dp,
                     modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .clickable(onClick = callbacks.onOpenSettings),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Storefront,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.camera_btn_store),
-                            style = MaterialTheme.typography.labelMedium,
+                            contentDescription = stringResource(R.string.camera_btn_store),
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
             }
 
-            // PINNED STUDIO PREVIEW: Always visible above the sleek control sheet
+            // PINNED STUDIO PREVIEW
             PinnedPreviewStage(
                 viewModel = viewModel,
                 modifier = Modifier
@@ -196,6 +253,7 @@ fun EditorScreen(
                         .navigationBarsPadding()
                         .padding(top = 12.dp),
                 ) {
+                    // 1-word tabs ("Fondo" | "Luz" | "Precio") -> NEVER clip even at 200% font scale!
                     ModernSegmentedBar(
                         tabs = listOf(
                             stringResource(R.string.editor_tab_style),
@@ -221,7 +279,7 @@ fun EditorScreen(
 
                     CompactActionBar(
                         isProcessing = state.isProcessing,
-                        onSave = { viewModel.saveToLibraryAndGallery() },
+                        onSave = { viewModel.saveAndShowPreview() },
                         onShare = {
                             viewModel.shareWithoutDuplicateDownload { intent ->
                                 context.startActivity(intent)
@@ -230,6 +288,194 @@ fun EditorScreen(
                     )
                 }
             }
+        }
+    }
+
+    if (showUnsavedDialog) {
+        AlertDialog(
+            onDismissRequest = { showUnsavedDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.editor_unsaved_title),
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = { Text(stringResource(R.string.editor_unsaved_body), fontSize = 15.sp) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showUnsavedDialog = false
+                        viewModel.saveAndExit { callbacks.onBack() }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = studioColors.whatsappGreen,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.editor_unsaved_save_exit), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        onClick = {
+                            showUnsavedDialog = false
+                            callbacks.onBack()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.editor_unsaved_discard),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    TextButton(
+                        onClick = { showUnsavedDialog = false },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.editor_unsaved_stay))
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SavedPhotoConfirmationScreen(
+    project: SavedPhotoProject,
+    onShareWhatsApp: () -> Unit,
+    onTakeAnother: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onKeepEditing: () -> Unit,
+) {
+    val studioColors = LocalStudioColors.current
+    val preview by produceState<android.graphics.Bitmap?>(initialValue = null, project.renderedPath, project.createdAtMillis) {
+        value = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(project.renderedPath)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Surface(
+            color = Color(0xFFDDF5E6),
+            shape = RoundedCornerShape(22.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF147D3B),
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = stringResource(R.string.saved_sheet_title),
+                    color = Color(0xFF115E2D),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.saved_sheet_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = studioColors.canvasStage,
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 380.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                val bmp = preview
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = stringResource(R.string.editor_preview_cd),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(8.dp).clip(RoundedCornerShape(18.dp)),
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Button(
+            onClick = onShareWhatsApp,
+            shape = RoundedCornerShape(28.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = studioColors.whatsappGreen,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) {
+            Icon(Icons.Rounded.Share, contentDescription = null)
+            Text(
+                text = stringResource(R.string.saved_sheet_whatsapp),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
+        Button(
+            onClick = onTakeAnother,
+            shape = RoundedCornerShape(28.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = studioColors.accentCoral,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+        ) {
+            Icon(Icons.Rounded.CameraAlt, contentDescription = null)
+            Text(
+                text = stringResource(R.string.saved_sheet_another),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
+        Button(
+            onClick = onOpenLibrary,
+            shape = RoundedCornerShape(28.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = studioColors.softInputFill,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) {
+            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
+            Text(
+                text = stringResource(R.string.saved_sheet_library),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
+        TextButton(
+            onClick = onKeepEditing,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(R.string.saved_sheet_keep_editing), fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -259,15 +505,15 @@ private fun ModernSegmentedBar(
                     shadowElevation = if (active) 3.dp else 0.dp,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 42.dp)
+                        .heightIn(min = 44.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { onSelect(idx) },
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                         Text(
                             text = title,
                             color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -610,8 +856,8 @@ private fun CompactActionBar(
             enabled = !isProcessing,
             shape = RoundedCornerShape(26.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = studioColors.softInputFill,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = studioColors.accentCoral,
+                contentColor = Color.White,
             ),
             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
         ) {
@@ -619,6 +865,7 @@ private fun CompactActionBar(
             Text(
                 text = stringResource(R.string.editor_btn_save),
                 style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
@@ -631,12 +878,13 @@ private fun CompactActionBar(
                 containerColor = studioColors.whatsappGreen,
                 contentColor = studioColors.onWhatsappGreen,
             ),
-            modifier = Modifier.weight(1.3f).heightIn(min = 52.dp),
+            modifier = Modifier.weight(1.25f).heightIn(min = 52.dp),
         ) {
             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(
                 text = stringResource(R.string.editor_btn_share),
                 style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }

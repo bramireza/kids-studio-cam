@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,14 +21,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
@@ -92,7 +94,6 @@ fun PresetsGalleryScreen(
     val updateState by viewModel.updateState.collectAsState()
     val context = LocalContext.current
     val studioColors = LocalStudioColors.current
-    val selectedDef = PresetCatalog.byId(selectedPresetId)
 
     var activeFilter by remember { mutableStateOf<PresetCategory?>(null) }
     val filteredPresets = remember(activeFilter) { PresetCatalog.byCategory(activeFilter) }
@@ -108,21 +109,17 @@ fun PresetsGalleryScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val columns = integerResource(R.integer.preset_grid_columns)
-        val rows = filteredPresets.chunked(columns)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .statusBarsPadding(),
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Clean modern editorial header
+            // Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -149,6 +146,8 @@ fun PresetsGalleryScreen(
                                 text = storeConfig.storeName,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
@@ -176,9 +175,12 @@ fun PresetsGalleryScreen(
                 }
             }
 
-            // Modern pill category switcher
+            // Category filter pills (Todos | Coloridos | Boutique | Navidad | Año Nuevo)
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CategoryPill(
@@ -196,40 +198,43 @@ fun PresetsGalleryScreen(
                     selected = activeFilter == PresetCategory.BOUTIQUE,
                     onClick = { activeFilter = PresetCategory.BOUTIQUE },
                 )
+                CategoryPill(
+                    label = stringResource(R.string.gallery_filter_christmas),
+                    selected = activeFilter == PresetCategory.CHRISTMAS,
+                    onClick = { activeFilter = PresetCategory.CHRISTMAS },
+                )
+                CategoryPill(
+                    label = stringResource(R.string.gallery_filter_new_year),
+                    selected = activeFilter == PresetCategory.NEW_YEAR,
+                    onClick = { activeFilter = PresetCategory.NEW_YEAR },
+                )
             }
 
-            rows.forEach { rowPresets ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    rowPresets.forEach { preset ->
-                        PresetPreviewCard(
-                            model = PresetPreviewCardModel(
-                                preset = preset,
-                                preview = previews[preset.id],
-                                selected = selectedPresetId == preset.id,
-                                onSelect = { viewModel.selectPresetForCapture(preset.id) },
-                            ),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (rowPresets.size < columns) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 94.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(filteredPresets, key = { it.id.name }) { preset ->
+                    PresetPreviewCard(
+                        model = PresetPreviewCardModel(
+                            preset = preset,
+                            preview = previews[preset.id],
+                            selected = selectedPresetId == preset.id,
+                            onSelect = { viewModel.selectPresetForCapture(preset.id) },
+                        ),
+                    )
                 }
             }
-
-            // Space for floating CTA + floating dock
-            Spacer(modifier = Modifier.height(176.dp))
         }
 
-        // Sleek floating Camera + Gallery bar above the bottom dock
+        // Clean floating Camera + Gallery bar right above bottom nav
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(start = 18.dp, end = 18.dp, bottom = 84.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -265,7 +270,7 @@ fun PresetsGalleryScreen(
             ) {
                 Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(22.dp))
                 Text(
-                    text = stringResource(R.string.gallery_cta_camera, selectedDef.displayName),
+                    text = stringResource(R.string.gallery_cta_camera),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -294,13 +299,14 @@ private fun CategoryPill(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
         ) {
             Text(
                 text = label,
                 color = if (selected) studioColors.onActionPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                maxLines = 1,
             )
         }
     }
@@ -309,7 +315,6 @@ private fun CategoryPill(
 @Composable
 private fun PresetPreviewCard(
     model: PresetPreviewCardModel,
-    modifier: Modifier = Modifier,
 ) {
     val studioColors = LocalStudioColors.current
     Surface(
@@ -317,7 +322,8 @@ private fun PresetPreviewCard(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = if (model.selected) 8.dp else 3.dp,
         border = if (model.selected) BorderStroke(3.dp, studioColors.accentCoral) else null,
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .aspectRatio(1f)
             .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = model.onSelect),
@@ -336,7 +342,6 @@ private fun PresetPreviewCard(
                 )
             }
 
-            // Modern floating dark glass pill for preset name
             Surface(
                 color = Color(0xCC14151D),
                 shape = RoundedCornerShape(14.dp),

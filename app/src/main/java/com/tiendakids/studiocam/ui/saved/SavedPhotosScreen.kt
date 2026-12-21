@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -46,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -56,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PriceFormatter
@@ -82,6 +87,7 @@ fun SavedPhotosScreen(
     val updateState by viewModel.updateState.collectAsState()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<SavedPhotoProject?>(null) }
+    var previewingProject by remember { mutableStateOf<SavedPhotoProject?>(null) }
 
     Column(
         modifier = Modifier
@@ -125,7 +131,7 @@ fun SavedPhotosScreen(
             val columns = integerResource(R.integer.preset_grid_columns)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 110.dp),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -133,6 +139,7 @@ fun SavedPhotosScreen(
                 items(projects, key = { it.id }) { project ->
                     SavedProjectCard(
                         project = project,
+                        onPreview = { previewingProject = project },
                         onShare = { context.startActivity(viewModel.buildShareIntentForProject(project)) },
                         onEdit = { viewModel.openSavedProjectForEdit(project, onLoaded = callbacks.onOpenEditor) },
                         onDelete = { pendingDelete = project },
@@ -140,6 +147,19 @@ fun SavedPhotosScreen(
                 }
             }
         }
+    }
+
+    val lightbox = previewingProject
+    if (lightbox != null) {
+        PhotoLightboxDialog(
+            project = lightbox,
+            onShare = { context.startActivity(viewModel.buildShareIntentForProject(lightbox)) },
+            onEdit = {
+                previewingProject = null
+                viewModel.openSavedProjectForEdit(lightbox, onLoaded = callbacks.onOpenEditor)
+            },
+            onDismiss = { previewingProject = null },
+        )
     }
 
     val toDelete = pendingDelete
@@ -172,8 +192,111 @@ fun SavedPhotosScreen(
 }
 
 @Composable
+private fun PhotoLightboxDialog(
+    project: SavedPhotoProject,
+    onShare: () -> Unit,
+    onEdit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val studioColors = LocalStudioColors.current
+    val fullBmp by produceState<Bitmap?>(initialValue = null, project.renderedPath, project.createdAtMillis) {
+        value = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(project.renderedPath)
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = PresetCatalog.byId(project.metadata.preset).displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.saved_btn_close),
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(studioColors.canvasStage),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val bmp = fullBmp
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = stringResource(R.string.editor_preview_cd),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onShare,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = studioColors.whatsappGreen,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null)
+                    Text(
+                        text = stringResource(R.string.saved_sheet_whatsapp),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+
+                Button(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = studioColors.softInputFill,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null)
+                    Text(
+                        text = stringResource(R.string.saved_btn_edit),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SavedProjectCard(
     project: SavedPhotoProject,
+    onPreview: () -> Unit,
     onShare: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -202,7 +325,8 @@ private fun SavedProjectCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .background(studioColors.skeletonBase),
+                    .background(studioColors.skeletonBase)
+                    .clickable(onClick = onPreview),
                 contentAlignment = Alignment.Center,
             ) {
                 val bmp = thumb

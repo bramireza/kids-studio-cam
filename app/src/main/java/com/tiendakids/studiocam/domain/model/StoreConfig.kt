@@ -4,7 +4,7 @@ data class StoreConfig(
     val storeName: String = "MI TIENDA",
     val storeSubtitle: String = "KIDS",
     val logoUri: String? = null,
-    val defaultPreset: PresetId = PresetId.SOL_MANTEQUILLA,
+    val defaultPreset: PresetId = PresetId.ROSA_MADERA,
     val defaultFormat: AspectRatioFormat = AspectRatioFormat.SQUARE_1_1,
     val defaultBadge: String = "NUEVA TEMPORADA",
 )
