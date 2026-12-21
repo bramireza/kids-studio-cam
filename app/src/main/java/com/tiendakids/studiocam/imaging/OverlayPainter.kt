@@ -68,27 +68,63 @@ internal object OverlayPainter {
 
         val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ctx.preset.palette.textPrimary.toInt()
-            textSize = w * if (isCentered) 0.040f else 0.030f
+            textSize = w * if (isCentered) 0.036f else 0.029f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = if (isCentered) Paint.Align.CENTER else Paint.Align.LEFT
         }
-        val x = if (isCentered) w * 0.5f else frame.left + insetX
-        val y = frame.top + insetTop
         val headerText = if (isCentered && ctx.config.storeSubtitle.isNotBlank()) {
             "${ctx.config.storeName} ${ctx.config.storeSubtitle}".uppercase()
         } else {
             ctx.config.storeName.uppercase()
         }
+        val maxTextW = (frame.right - frame.left) * if (isCentered) 0.80f else 0.56f
+        val measured = namePaint.measureText(headerText)
+        if (measured > maxTextW && measured > 1f) {
+            namePaint.textSize = namePaint.textSize * (maxTextW / measured)
+        }
+
+        val x = if (isCentered) w * 0.5f else frame.left + insetX
+        val y = frame.top + insetTop
+
+        // Soft frosted pill behind store title so pine branches, confetti, or dark props NEVER obscure it
+        val textW = namePaint.measureText(headerText)
+        val padX = w * 0.030f
+        val padY = w * 0.014f
+        val fm = namePaint.fontMetrics
+        val pillLeft = if (isCentered) x - textW / 2f - padX else x - padX
+        val pillRight = if (isCentered) x + textW / 2f + padX else x + textW + padX
+        val pillTop = y + fm.ascent - padY
+        val pillBottom = y + fm.descent + padY
+        val pillRect = RectF(pillLeft, pillTop, pillRight, pillBottom)
+        val pillRadius = pillRect.height() / 2f
+        val isLightText = isBrightColor(ctx.preset.palette.textPrimary.toInt())
+        val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isLightText) 0xCC161822.toInt() else 0xE6FFFFFF.toInt()
+        }
+        canvas.drawRoundRect(pillRect, pillRadius, pillRadius, backdropPaint)
         canvas.drawText(headerText, x, y, namePaint)
 
         if (!isCentered && ctx.config.storeSubtitle.isNotBlank()) {
             val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = ctx.preset.palette.textPrimary.toInt()
-                textSize = w * 0.044f
+                textSize = w * 0.038f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
-            canvas.drawText(ctx.config.storeSubtitle.uppercase(), x, y + w * 0.046f, subPaint)
+            val subText = ctx.config.storeSubtitle.uppercase()
+            val subY = pillBottom + w * 0.040f
+            val subW = subPaint.measureText(subText)
+            val subFm = subPaint.fontMetrics
+            val subRect = RectF(x - padX * 0.7f, subY + subFm.ascent - padY * 0.6f, x + subW + padX * 0.7f, subY + subFm.descent + padY * 0.6f)
+            canvas.drawRoundRect(subRect, subRect.height() / 2f, subRect.height() / 2f, backdropPaint)
+            canvas.drawText(subText, x, subY, subPaint)
         }
+    }
+
+    private fun isBrightColor(argb: Int): Boolean {
+        val r = (argb ushr 16) and 0xFF
+        val g = (argb ushr 8) and 0xFF
+        val b = argb and 0xFF
+        return (r * 299 + g * 587 + b * 114) / 1000 > 155
     }
 
     private fun drawBadge(canvas: Canvas, ctx: OverlayContext) {
@@ -109,7 +145,7 @@ internal object OverlayPainter {
         val rightMargin = if (ctx.preset.hasEmbeddedCardFrame) w * 0.085f else w * 0.042f
         val centerX = if (ctx.preset.centeredHeader) w * 0.5f else frame.right - pillW * 0.5f - rightMargin
         val topY = when {
-            ctx.preset.centeredHeader -> frame.top + w * 0.098f
+            ctx.preset.centeredHeader -> frame.top + w * 0.110f
             ctx.preset.hasEmbeddedCardFrame -> frame.top + w * 0.085f
             else -> frame.top + w * 0.045f
         }

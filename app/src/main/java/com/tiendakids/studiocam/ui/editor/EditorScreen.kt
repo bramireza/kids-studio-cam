@@ -674,7 +674,70 @@ private fun CompactPresetTile(
 private fun LightAndSizeTabPanel(viewModel: StudioViewModel) {
     val state by viewModel.editorState.collectAsState()
     val studioColors = LocalStudioColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(
+            onClick = { viewModel.retouchGarmentWithAi() },
+            enabled = !state.isRetouchingAi && !state.isProcessing,
+            shape = RoundedCornerShape(20.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = studioColors.actionPrimary,
+                contentColor = studioColors.onActionPrimary,
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+        ) {
+            if (state.isRetouchingAi) {
+                CircularProgressIndicator(
+                    color = studioColors.onActionPrimary,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = stringResource(
+                    when {
+                        state.isRetouchingAi -> R.string.editor_retouch_loading
+                        state.hasAiRetouch -> R.string.editor_btn_ai_retouch_again
+                        else -> R.string.editor_btn_ai_retouch
+                    },
+                ),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
+        if (state.hasAiRetouch) {
+            Button(
+                onClick = { viewModel.toggleAiRetouch() },
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (state.useAiRetouch) Color(0xFFDDF5E6) else studioColors.softInputFill,
+                    contentColor = if (state.useAiRetouch) Color(0xFF146B34) else MaterialTheme.colorScheme.onSurface,
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (state.useAiRetouch) R.string.editor_retouch_toggle_on else R.string.editor_retouch_toggle_off,
+                    ),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -168,9 +168,9 @@ object GarmentEnhancerMath {
 
     private fun strengthFor(mode: EnhancementMode): EnhancementStrength = when (mode) {
         EnhancementMode.ORIGINAL -> EnhancementStrength(0f, 0f, 1.0f, 0f)
-        EnhancementMode.SUAVE -> EnhancementStrength(0.35f, 0.45f, 0.92f, 0.12f)
-        EnhancementMode.ESTUDIO -> EnhancementStrength(0.60f, 0.72f, 0.84f, 0.22f)
-        EnhancementMode.VIVO -> EnhancementStrength(0.75f, 0.88f, 0.77f, 0.34f)
+        EnhancementMode.SUAVE -> EnhancementStrength(0.42f, 0.50f, 0.90f, 0.14f)
+        EnhancementMode.ESTUDIO -> EnhancementStrength(0.72f, 0.78f, 0.80f, 0.25f)
+        EnhancementMode.VIVO -> EnhancementStrength(0.84f, 0.90f, 0.74f, 0.36f)
     }
 
     private fun identityProfile() = GarmentToneProfile(

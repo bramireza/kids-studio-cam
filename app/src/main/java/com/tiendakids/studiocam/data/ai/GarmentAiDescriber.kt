@@ -41,6 +41,7 @@ class GarmentAiDescriber(
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("X-Studio-App", "tienda-kids-studio")
+                setRequestProperty("User-Agent", "TiendaKidsStudio/${BuildConfig.VERSION_NAME}")
             }
 
             connection.outputStream.use { out ->

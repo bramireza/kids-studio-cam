@@ -16,7 +16,11 @@ import com.tiendakids.studiocam.data.PhotoProjectRepository
 import com.tiendakids.studiocam.data.SaveProjectRequest
 import com.tiendakids.studiocam.data.StoreConfigRepository
 import com.tiendakids.studiocam.data.ai.GarmentAiDescriber
+import com.tiendakids.studiocam.data.ai.GarmentAiRetoucher
+import com.tiendakids.studiocam.data.ai.GarmentRetouchResult
 import com.tiendakids.studiocam.domain.ai.GarmentAiResult
+import com.tiendakids.studiocam.domain.ai.RetouchFailureReason
+import com.tiendakids.studiocam.domain.ai.RetouchStageSignature
 import com.tiendakids.studiocam.domain.imaging.EnhancementMode
 import com.tiendakids.studiocam.domain.model.AspectRatioFormat
 import com.tiendakids.studiocam.domain.model.FolderCatalogRules
@@ -55,6 +59,9 @@ data class EditorUiState(
     val targetFolderId: String? = null,
     val isProcessing: Boolean = false,
     val isDescribingAi: Boolean = false,
+    val isRetouchingAi: Boolean = false,
+    val hasAiRetouch: Boolean = false,
+    val useAiRetouch: Boolean = false,
     val previewBitmap: Bitmap? = null,
     val metadata: PhotoMetadata = PhotoMetadata(),
     val statusMessage: String? = null,
@@ -81,6 +88,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val exporter = MediaStoreExporter(application)
     private val updateManager = AppUpdateManager(application)
     private val aiDescriber = GarmentAiDescriber()
+    private val aiRetoucher = GarmentAiRetoucher()
 
     val storeConfig: StateFlow<StoreConfig> = configRepository.configFlow.stateIn(
         scope = viewModelScope,
@@ -113,6 +121,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val startupUpdatePopup: StateFlow<ReleaseInfo?> = _startupUpdatePopup.asStateFlow()
 
     private var rawCutout: Bitmap? = null
+    private var aiRetouchedStage: Bitmap? = null
+    private var aiRetouchSignature: RetouchStageSignature? = null
     private var lastSavedProject: SavedPhotoProject? = null
     private val enhancedCache = mutableMapOf<EnhancementMode, Bitmap>()
     private var cachedLogoBitmap: Bitmap? = null
@@ -150,6 +160,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             enhancedCache.clear()
             rawCutout = null
+            aiRetouchedStage = null
+            aiRetouchSignature = null
             lastSavedProject = null
 
             val defaultFolderId = (_activeFolderFilter.value as? FolderFilter.Specific)?.folderId
@@ -159,6 +171,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     targetFolderId = defaultFolderId,
                     isProcessing = true,
                     isDescribingAi = false,
+                    isRetouchingAi = false,
+                    hasAiRetouch = false,
+                    useAiRetouch = false,
                     previewBitmap = null,
                     metadata = initialMetadata,
                     statusMessage = getApplication<Application>().getString(R.string.editor_processing),
@@ -186,6 +201,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun openSavedProjectForEdit(project: SavedPhotoProject, onLoaded: () -> Unit) {
         viewModelScope.launch {
             enhancedCache.clear()
+            aiRetouchedStage = null
+            aiRetouchSignature = null
             lastSavedProject = project
             _editorState.update {
                 it.copy(
@@ -193,6 +210,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     targetFolderId = project.folderId,
                     isProcessing = true,
                     isDescribingAi = false,
+                    isRetouchingAi = false,
+                    hasAiRetouch = false,
+                    useAiRetouch = false,
                     previewBitmap = null,
                     metadata = project.metadata,
                     statusMessage = getApplication<Application>().getString(R.string.editor_processing),
@@ -219,7 +239,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         transform: (PhotoMetadata) -> PhotoMetadata,
     ) {
         val next = transform(_editorState.value.metadata)
-        _editorState.update { it.copy(metadata = next, isDirty = true, savedConfirmation = null) }
+        val stageChanged = aiRetouchSignature != null &&
+            RetouchStageSignature.from(next) != aiRetouchSignature
+        if (stageChanged) {
+            aiRetouchedStage = null
+            aiRetouchSignature = null
+        }
+        _editorState.update {
+            it.copy(
+                metadata = next,
+                isDirty = true,
+                savedConfirmation = null,
+                hasAiRetouch = if (stageChanged) false else it.hasAiRetouch,
+                useAiRetouch = if (stageChanged) false else it.useAiRetouch,
+            )
+        }
         if (!reRender) return
         val baseCutout = rawCutout ?: return
 
@@ -228,6 +262,76 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             if (debounce) delay(110L)
             val enhanced = getOrEnhance(baseCutout, next.enhancementMode)
             renderPreview(enhanced, next, storeConfig.value)
+        }
+    }
+
+    fun retouchGarmentWithAi() {
+        val snapshot = _editorState.value
+        if (snapshot.isRetouchingAi || snapshot.isProcessing) return
+        val baseCutout = rawCutout ?: return
+        val meta = snapshot.metadata
+        val config = storeConfig.value
+        val app = getApplication<Application>()
+
+        _editorState.update { it.copy(isRetouchingAi = true) }
+        viewModelScope.launch {
+            val enhanced = getOrEnhance(baseCutout, meta.enhancementMode)
+            val stageBitmap = withContext(Dispatchers.Default) {
+                renderer.renderStageWithoutOverlays(
+                    RenderCompositionRequest(
+                        cutoutBitmap = enhanced,
+                        config = config,
+                        metadata = meta,
+                    ),
+                    maxSidePx = 768,
+                )
+            }
+            val result = aiRetoucher.retouchStage(stageBitmap)
+            stageBitmap.recycle()
+
+            when (result) {
+                is GarmentRetouchResult.Success -> {
+                    aiRetouchedStage = result.bitmap
+                    aiRetouchSignature = RetouchStageSignature.from(meta)
+                    _editorState.update {
+                        it.copy(
+                            isRetouchingAi = false,
+                            hasAiRetouch = true,
+                            useAiRetouch = true,
+                            isDirty = true,
+                            savedConfirmation = null,
+                            statusMessage = app.getString(R.string.editor_retouch_done),
+                        )
+                    }
+                    renderPreview(enhanced, meta, config, clearStatus = false)
+                }
+                is GarmentRetouchResult.Failure -> {
+                    val msgRes = when (result.reason) {
+                        RetouchFailureReason.CONTENT_FLAGGED -> R.string.editor_retouch_flagged
+                        RetouchFailureReason.DAILY_QUOTA_REACHED -> R.string.editor_retouch_quota
+                        RetouchFailureReason.NO_INTERNET -> R.string.editor_retouch_offline
+                        RetouchFailureReason.UNAVAILABLE -> R.string.editor_retouch_error
+                    }
+                    _editorState.update {
+                        it.copy(
+                            isRetouchingAi = false,
+                            statusMessage = app.getString(msgRes),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun toggleAiRetouch() {
+        val snapshot = _editorState.value
+        if (!snapshot.hasAiRetouch || aiRetouchedStage == null) return
+        val nextUse = !snapshot.useAiRetouch
+        _editorState.update { it.copy(useAiRetouch = nextUse, isDirty = true, savedConfirmation = null) }
+        val baseCutout = rawCutout ?: return
+        viewModelScope.launch {
+            val enhanced = getOrEnhance(baseCutout, snapshot.metadata.enhancementMode)
+            renderPreview(enhanced, snapshot.metadata, storeConfig.value)
         }
     }
 
@@ -414,7 +518,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 if (baseCutout != null) {
                     val meta = _editorState.value.metadata
                     val enhanced = getOrEnhance(baseCutout, meta.enhancementMode)
-                    renderPreview(enhanced, meta, config)
+                    renderPreview(enhanced, meta, config, clearStatus = false)
                 }
             }
             onResult(result)
@@ -502,6 +606,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val config = storeConfig.value
                 val logo = loadLogoIfNeeded(config.logoUri)
                 val enhanced = getOrEnhance(baseCutout, metadata.enhancementMode)
+                val activeAiStage = if (_editorState.value.useAiRetouch) aiRetouchedStage else null
                 val fullRes = withContext(Dispatchers.Default) {
                     renderer.render(
                         RenderCompositionRequest(
@@ -510,6 +615,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             metadata = metadata,
                             logoBitmap = logo,
                             previewScaleDown = 1.0f,
+                            aiRetouchedStage = activeAiStage,
                         ),
                     )
                 }
@@ -605,8 +711,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         return enhanced
     }
 
-    private suspend fun renderPreview(cutout: Bitmap, metadata: PhotoMetadata, config: StoreConfig) {
+    private suspend fun renderPreview(
+        cutout: Bitmap,
+        metadata: PhotoMetadata,
+        config: StoreConfig,
+        clearStatus: Boolean = true,
+    ) {
         val logo = loadLogoIfNeeded(config.logoUri)
+        val activeAiStage = if (_editorState.value.useAiRetouch) aiRetouchedStage else null
         val preview = withContext(Dispatchers.Default) {
             renderer.render(
                 RenderCompositionRequest(
@@ -615,11 +727,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     metadata = metadata,
                     logoBitmap = logo,
                     previewScaleDown = 0.48f,
+                    aiRetouchedStage = activeAiStage,
                 ),
             )
         }
         _editorState.update {
-            it.copy(isProcessing = false, previewBitmap = preview, statusMessage = null)
+            it.copy(
+                isProcessing = false,
+                previewBitmap = preview,
+                statusMessage = if (clearStatus) null else it.statusMessage,
+            )
         }
     }
 

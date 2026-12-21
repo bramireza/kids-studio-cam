@@ -109,6 +109,16 @@
     <string name="editor_ai_done">¡Listo! Descripción creada con IA</string>
     <string name="editor_ai_offline">Sin internet: puedes escribir la descripción manualmente</string>
     <string name="editor_ai_error">No se pudo describir ahora. Intenta de nuevo.</string>
+    <string name="editor_btn_ai_retouch">Planchar y retocar con IA</string>
+    <string name="editor_btn_ai_retouch_again">Volver a planchar con IA</string>
+    <string name="editor_retouch_loading">Planchando y mejorando luz…</string>
+    <string name="editor_retouch_done">¡Listo! Prenda planchada con luz de estudio</string>
+    <string name="editor_retouch_toggle_on">Usando foto IA (toca para ver original)</string>
+    <string name="editor_retouch_toggle_off">Viendo original (toca para usar foto IA)</string>
+    <string name="editor_retouch_flagged">Tip: toma la foto en mesa o gancho sin piel visible para usar el planchado IA.</string>
+    <string name="editor_retouch_quota">Límite diario gratuito de IA alcanzado (se renueva a las 7:00 PM). Tu foto sigue mejorada en modo Estudio.</string>
+    <string name="editor_retouch_offline">Sin internet: usa los modos de luz locales.</string>
+    <string name="editor_retouch_error">No se pudo retocar ahora. Intenta de nuevo.</string>
     <string name="editor_field_badge">Etiqueta</string>
     <string name="editor_no_badge">Sin etiqueta</string>
     <string name="editor_btn_save">Guardar</string>
