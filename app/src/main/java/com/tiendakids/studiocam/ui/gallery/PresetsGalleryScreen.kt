@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,7 +37,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -52,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tiendakids.studiocam.R
@@ -102,52 +101,44 @@ fun PresetsGalleryScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 },
-                actions = {
-                    TextButton(onClick = callbacks.onOpenSettings) {
-                        Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text(
-                            text = stringResource(R.string.camera_btn_store),
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                    }
-                },
             )
         },
         bottomBar = {
-            Surface(tonalElevation = 6.dp, shadowElevation = 8.dp) {
-                Column(
+            Surface(tonalElevation = 4.dp, shadowElevation = 6.dp) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    OutlinedButton(
+                        onClick = { galleryPicker.launch("image/*") },
+                        modifier = Modifier.height(54.dp),
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Text(
+                            text = stringResource(R.string.gallery_cta_pick),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                     Button(
                         onClick = callbacks.onOpenCamera,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF258A4E),
                             contentColor = Color.White,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
+                        modifier = Modifier.weight(1f).height(54.dp),
                     ) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null)
+                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(20.dp))
                         Text(
                             text = stringResource(R.string.gallery_cta_camera, selectedDef.displayName),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { galleryPicker.launch("image/*") },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) {
-                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Text(
-                            text = stringResource(R.string.gallery_cta_pick),
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = 8.dp),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp),
                         )
                     }
                 }
@@ -162,7 +153,7 @@ fun PresetsGalleryScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(
@@ -183,7 +174,7 @@ fun PresetsGalleryScreen(
 
             Text(
                 text = stringResource(R.string.gallery_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
@@ -205,7 +196,7 @@ fun PresetsGalleryScreen(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }
@@ -275,9 +266,11 @@ private fun PresetPreviewCard(
 
             Text(
                 text = model.preset.displayName,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = if (model.selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             )
         }
     }

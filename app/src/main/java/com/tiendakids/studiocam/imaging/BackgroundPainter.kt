@@ -25,6 +25,12 @@ internal object BackgroundPainter {
     fun drawableFor(presetId: PresetId): Int = when (presetId) {
         PresetId.BOUTIQUE_PASTEL -> R.drawable.bg_boutique_pastel
         PresetId.LINO_LISO_MADERA -> R.drawable.bg_lino_liso_madera
+        PresetId.SOL_MANTEQUILLA -> R.drawable.bg_sol_mantequilla
+        PresetId.LAVANDA_SUENO -> R.drawable.bg_lavanda_sueno
+        PresetId.FRESA_CREMA -> R.drawable.bg_fresa_crema
+        PresetId.ARCOIRIS_BOHO -> R.drawable.bg_arcoiris_boho
+        PresetId.VICHY_PASTEL -> R.drawable.bg_vichy_pastel
+        PresetId.CORAL_MENTA -> R.drawable.bg_coral_menta
         PresetId.NUBE_CELESTE -> R.drawable.bg_nube_celeste
         PresetId.DURAZNO_ARENA -> R.drawable.bg_durazno_arena
         PresetId.MENTA_ALGODON -> R.drawable.bg_menta_algodon
@@ -41,6 +47,8 @@ internal object BackgroundPainter {
     }
 
     fun drawFrame(canvas: Canvas, request: FrameDrawRequest) {
+        if (request.preset.id == PresetId.VICHY_PASTEL) return
+
         val frameRect = request.frameRect
         val preset = request.preset
         val rect = RectF(frameRect.left, frameRect.top, frameRect.right, frameRect.bottom)

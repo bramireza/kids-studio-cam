@@ -11,12 +11,16 @@ import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.data.AppUpdateManager
 import com.tiendakids.studiocam.data.ExportRequest
 import com.tiendakids.studiocam.data.MediaStoreExporter
+import com.tiendakids.studiocam.data.PhotoProjectRepository
+import com.tiendakids.studiocam.data.SaveProjectRequest
 import com.tiendakids.studiocam.data.StoreConfigRepository
 import com.tiendakids.studiocam.domain.imaging.EnhancementMode
 import com.tiendakids.studiocam.domain.model.AspectRatioFormat
 import com.tiendakids.studiocam.domain.model.PhotoMetadata
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetId
+import com.tiendakids.studiocam.domain.model.PriceFormatter
+import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 import com.tiendakids.studiocam.domain.model.StoreConfig
 import com.tiendakids.studiocam.domain.model.ValidationResult
 import com.tiendakids.studiocam.domain.update.ReleaseInfo
@@ -39,11 +43,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class EditorUiState(
+    val activeProjectId: String? = null,
     val isProcessing: Boolean = false,
     val previewBitmap: Bitmap? = null,
     val metadata: PhotoMetadata = PhotoMetadata(),
     val statusMessage: String? = null,
-    val lastSavedUri: Uri? = null,
+    val isDirty: Boolean = true,
 )
 
 sealed interface UpdateUiState {
@@ -57,6 +62,7 @@ sealed interface UpdateUiState {
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
     private val configRepository = StoreConfigRepository(application)
+    private val projectRepository = PhotoProjectRepository(application)
     private val cutoutProcessor = SubjectCutoutProcessor()
     private val enhancer = GarmentPhotoEnhancer()
     private val renderer = TemplateCanvasRenderer(application)
@@ -75,6 +81,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _galleryPreviews = MutableStateFlow<Map<PresetId, Bitmap>>(emptyMap())
     val galleryPreviews: StateFlow<Map<PresetId, Bitmap>> = _galleryPreviews.asStateFlow()
 
+    private val _savedProjects = MutableStateFlow<List<SavedPhotoProject>>(emptyList())
+    val savedProjects: StateFlow<List<SavedPhotoProject>> = _savedProjects.asStateFlow()
+
     private val _editorState = MutableStateFlow(EditorUiState())
     val editorState: StateFlow<EditorUiState> = _editorState.asStateFlow()
 
@@ -82,12 +91,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
     private var rawCutout: Bitmap? = null
+    private var lastSavedProject: SavedPhotoProject? = null
     private val enhancedCache = mutableMapOf<EnhancementMode, Bitmap>()
     private var cachedLogoBitmap: Bitmap? = null
     private var cachedLogoUri: String? = null
     private var renderJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            refreshSavedProjects()
+        }
         viewModelScope.launch {
             storeConfig.collectLatest { config ->
                 _selectedPreset.value = config.defaultPreset
@@ -113,14 +126,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             )
             enhancedCache.clear()
             rawCutout = null
+            lastSavedProject = null
 
             _editorState.update {
                 it.copy(
+                    activeProjectId = null,
                     isProcessing = true,
                     previewBitmap = null,
                     metadata = initialMetadata,
                     statusMessage = getApplication<Application>().getString(R.string.editor_processing),
-                    lastSavedUri = null,
+                    isDirty = true,
                 )
             }
 
@@ -140,9 +155,36 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun openSavedProjectForEdit(project: SavedPhotoProject, onLoaded: () -> Unit) {
+        viewModelScope.launch {
+            enhancedCache.clear()
+            lastSavedProject = project
+            _editorState.update {
+                it.copy(
+                    activeProjectId = project.id,
+                    isProcessing = true,
+                    previewBitmap = null,
+                    metadata = project.metadata,
+                    statusMessage = getApplication<Application>().getString(R.string.editor_processing),
+                    isDirty = false,
+                )
+            }
+            onLoaded()
+
+            val cutout = projectRepository.loadCutout(project)
+            if (cutout == null) {
+                _editorState.update { it.copy(isProcessing = false, statusMessage = "Error cargando recorte") }
+                return@launch
+            }
+            rawCutout = cutout
+            val enhanced = getOrEnhance(cutout, project.metadata.enhancementMode)
+            renderPreview(enhanced, project.metadata, storeConfig.value)
+        }
+    }
+
     fun updateMetadata(debounce: Boolean = false, transform: (PhotoMetadata) -> PhotoMetadata) {
         val next = transform(_editorState.value.metadata)
-        _editorState.update { it.copy(metadata = next, lastSavedUri = null) }
+        _editorState.update { it.copy(metadata = next, isDirty = true) }
         val baseCutout = rawCutout ?: return
 
         renderJob?.cancel()
@@ -153,61 +195,47 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun saveHighRes(onSaved: (Uri) -> Unit) {
-        val baseCutout = rawCutout ?: return
-        val metadata = _editorState.value.metadata
-        val app = getApplication<Application>()
-        viewModelScope.launch {
-            _editorState.update {
-                it.copy(isProcessing = true, statusMessage = app.getString(R.string.editor_saving))
-            }
-            runCatching {
-                val config = storeConfig.value
-                val logo = loadLogoIfNeeded(config.logoUri)
-                val enhanced = getOrEnhance(baseCutout, metadata.enhancementMode)
-                val fullRes = withContext(Dispatchers.Default) {
-                    renderer.render(
-                        RenderCompositionRequest(
-                            cutoutBitmap = enhanced,
-                            config = config,
-                            metadata = metadata,
-                            logoBitmap = logo,
-                            previewScaleDown = 1.0f,
-                        ),
-                    )
-                }
-                val uri = exporter.saveToGallery(ExportRequest(bitmap = fullRes))
-                fullRes.recycle()
-                uri
-            }.onSuccess { uri ->
-                _editorState.update {
-                    it.copy(
-                        isProcessing = false,
-                        lastSavedUri = uri,
-                        statusMessage = app.getString(R.string.editor_saved_ok),
-                    )
-                }
-                onSaved(uri)
-            }.onFailure { err ->
-                _editorState.update {
-                    it.copy(
-                        isProcessing = false,
-                        statusMessage = err.localizedMessage ?: "Error",
-                    )
-                }
-            }
+    fun saveToLibraryAndGallery() {
+        persistProject(exportToPhoneGallery = true, onReady = null)
+    }
+
+    fun shareWithoutDuplicateDownload(onReadyIntent: (Intent) -> Unit) {
+        val current = lastSavedProject
+        if (current != null && !_editorState.value.isDirty) {
+            onReadyIntent(buildShareIntentForProject(current))
+            return
+        }
+        persistProject(exportToPhoneGallery = false) { saved ->
+            onReadyIntent(buildShareIntentForProject(saved))
         }
     }
 
-    fun buildShareIntent(uri: Uri): Intent = exporter.buildShareIntent(
-        imageUri = uri,
-        caption = listOf(
+    fun buildShareIntentForProject(project: SavedPhotoProject): Intent {
+        val uri = projectRepository.shareUriFor(project)
+        val price = PriceFormatter.resolve(project.metadata.regularPrice, project.metadata.offerPrice)
+        val priceCaption = when {
+            price.strikethroughPrice != null && price.mainPrice != null ->
+                "Antes ${price.strikethroughPrice} • Ahora ${price.mainPrice}"
+            price.mainPrice != null -> price.mainPrice
+            else -> ""
+        }
+        val caption = listOf(
             storeConfig.value.storeName,
-            _editorState.value.metadata.productTitle,
-            _editorState.value.metadata.sizeRange,
-            _editorState.value.metadata.priceText,
-        ).filter { it.isNotBlank() }.joinToString(" • "),
-    )
+            project.metadata.sizeRange,
+            priceCaption,
+        ).filter { it.isNotBlank() }.joinToString(" • ")
+        return exporter.buildShareIntent(imageUri = uri, caption = caption)
+    }
+
+    fun deleteSavedProject(projectId: String) {
+        viewModelScope.launch {
+            projectRepository.delete(projectId)
+            if (lastSavedProject?.id == projectId) {
+                lastSavedProject = null
+            }
+            refreshSavedProjects()
+        }
+    }
 
     fun saveStoreConfig(config: StoreConfig, onResult: (ValidationResult) -> Unit) {
         viewModelScope.launch {
@@ -235,9 +263,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         is UpdateDecision.InvalidMetadata -> UpdateUiState.Error
                     }
                 }
-                .onFailure {
-                    _updateState.value = UpdateUiState.Error
-                }
+                .onFailure { _updateState.value = UpdateUiState.Error }
         }
     }
 
@@ -250,9 +276,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }.onSuccess { intent ->
                 _updateState.value = UpdateUiState.Available(release)
                 onReadyToInstall(intent)
-            }.onFailure {
-                _updateState.value = UpdateUiState.Error
-            }
+            }.onFailure { _updateState.value = UpdateUiState.Error }
         }
     }
 
@@ -263,6 +287,77 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         cutoutProcessor.close()
         super.onCleared()
+    }
+
+    private fun persistProject(
+        exportToPhoneGallery: Boolean,
+        onReady: ((SavedPhotoProject) -> Unit)?,
+    ) {
+        val baseCutout = rawCutout ?: return
+        val metadata = _editorState.value.metadata
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            _editorState.update {
+                it.copy(
+                    isProcessing = true,
+                    statusMessage = app.getString(
+                        if (exportToPhoneGallery) R.string.editor_saving else R.string.editor_preparing_share,
+                    ),
+                )
+            }
+            runCatching {
+                val config = storeConfig.value
+                val logo = loadLogoIfNeeded(config.logoUri)
+                val enhanced = getOrEnhance(baseCutout, metadata.enhancementMode)
+                val fullRes = withContext(Dispatchers.Default) {
+                    renderer.render(
+                        RenderCompositionRequest(
+                            cutoutBitmap = enhanced,
+                            config = config,
+                            metadata = metadata,
+                            logoBitmap = logo,
+                            previewScaleDown = 1.0f,
+                        ),
+                    )
+                }
+                val saved = projectRepository.save(
+                    SaveProjectRequest(
+                        existingId = _editorState.value.activeProjectId,
+                        cutoutBitmap = baseCutout,
+                        renderedBitmap = fullRes,
+                        metadata = metadata,
+                    ),
+                )
+                if (exportToPhoneGallery) {
+                    exporter.saveToGallery(ExportRequest(bitmap = fullRes))
+                }
+                fullRes.recycle()
+                saved
+            }.onSuccess { saved ->
+                lastSavedProject = saved
+                refreshSavedProjects()
+                _editorState.update {
+                    it.copy(
+                        activeProjectId = saved.id,
+                        isProcessing = false,
+                        isDirty = false,
+                        statusMessage = if (exportToPhoneGallery) app.getString(R.string.editor_saved_ok) else null,
+                    )
+                }
+                onReady?.invoke(saved)
+            }.onFailure { err ->
+                _editorState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = err.localizedMessage ?: "Error",
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun refreshSavedProjects() {
+        _savedProjects.value = projectRepository.listAll()
     }
 
     private suspend fun rebuildGalleryPreviews(config: StoreConfig) {
@@ -276,8 +371,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             for (preset in PresetCatalog.all()) {
                 val sampleMeta = PhotoMetadata(
                     productTitle = "Conjunto Algodón",
-                    sizeRange = "Talles 2 al 8",
-                    priceText = "$19.900",
+                    sizeRange = "Tallas 2 al 8",
+                    regularPrice = "59.90",
+                    offerPrice = if (preset.id == PresetId.CORAL_MENTA) "45.00" else "",
                     badgeText = preset.defaultBadge,
                     preset = preset.id,
                     format = AspectRatioFormat.SQUARE_1_1,
@@ -288,7 +384,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         config = config,
                         metadata = sampleMeta,
                         logoBitmap = logo,
-                        previewScaleDown = 0.36f,
+                        previewScaleDown = 0.34f,
                     ),
                 )
             }
@@ -315,7 +411,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     config = config,
                     metadata = metadata,
                     logoBitmap = logo,
-                    previewScaleDown = 0.50f,
+                    previewScaleDown = 0.48f,
                 ),
             )
         }

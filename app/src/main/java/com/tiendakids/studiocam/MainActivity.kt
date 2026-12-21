@@ -3,11 +3,25 @@ package com.tiendakids.studiocam
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.ui.StudioViewModel
@@ -17,6 +31,7 @@ import com.tiendakids.studiocam.ui.editor.EditorCallbacks
 import com.tiendakids.studiocam.ui.editor.EditorScreen
 import com.tiendakids.studiocam.ui.gallery.GalleryCallbacks
 import com.tiendakids.studiocam.ui.gallery.PresetsGalleryScreen
+import com.tiendakids.studiocam.ui.saved.SavedPhotosScreen
 import com.tiendakids.studiocam.ui.settings.StoreSettingsScreen
 import com.tiendakids.studiocam.ui.theme.StudioTheme
 
@@ -28,47 +43,108 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val studioViewModel: StudioViewModel = viewModel()
                 val selectedPreset by studioViewModel.selectedPreset.collectAsState()
+                val backStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = backStackEntry?.destination?.route
 
-                NavHost(navController = navController, startDestination = Routes.GALLERY) {
-                    composable(Routes.GALLERY) {
-                        PresetsGalleryScreen(
-                            viewModel = studioViewModel,
-                            callbacks = GalleryCallbacks(
-                                onOpenCamera = { navController.navigate(Routes.CAMERA) },
-                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                onPhotoPicked = { bitmap ->
-                                    studioViewModel.processCapturedPhoto(bitmap)
-                                    navController.navigate(Routes.EDITOR)
+                val showBottomBar = currentRoute in setOf(Routes.GALLERY, Routes.SAVED, Routes.SETTINGS)
+
+                Scaffold(
+                    bottomBar = {
+                        if (!showBottomBar) return@Scaffold
+                        NavigationBar {
+                            NavigationBarItem(
+                                selected = currentRoute == Routes.GALLERY,
+                                onClick = {
+                                    navController.navigate(Routes.GALLERY) {
+                                        popUpTo(Routes.GALLERY) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
                                 },
-                            ),
-                        )
-                    }
-                    composable(Routes.CAMERA) {
-                        CameraScreen(
-                            callbacks = CameraScreenCallbacks(
-                                activePresetName = PresetCatalog.byId(selectedPreset).displayName,
-                                onPhotoReady = { bitmap ->
-                                    studioViewModel.processCapturedPhoto(bitmap)
-                                    navController.navigate(Routes.EDITOR)
+                                icon = { Icon(Icons.Default.GridView, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_styles), fontWeight = FontWeight.SemiBold) },
+                            )
+                            NavigationBarItem(
+                                selected = currentRoute == Routes.SAVED,
+                                onClick = {
+                                    navController.navigate(Routes.SAVED) {
+                                        popUpTo(Routes.GALLERY)
+                                        launchSingleTop = true
+                                    }
                                 },
-                                onBackToStyles = { navController.popBackStack() },
-                            ),
-                        )
-                    }
-                    composable(Routes.EDITOR) {
-                        EditorScreen(
-                            viewModel = studioViewModel,
-                            callbacks = EditorCallbacks(
-                                onBackToCamera = { navController.popBackStack() },
-                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                            ),
-                        )
-                    }
-                    composable(Routes.SETTINGS) {
-                        StoreSettingsScreen(
-                            viewModel = studioViewModel,
-                            onBack = { navController.popBackStack() },
-                        )
+                                icon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_my_photos), fontWeight = FontWeight.SemiBold) },
+                            )
+                            NavigationBarItem(
+                                selected = currentRoute == Routes.SETTINGS,
+                                onClick = {
+                                    navController.navigate(Routes.SETTINGS) {
+                                        popUpTo(Routes.GALLERY)
+                                        launchSingleTop = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Default.Storefront, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_store), fontWeight = FontWeight.SemiBold) },
+                            )
+                        }
+                    },
+                ) { outerPadding ->
+                    NavHost(
+                        navController = navController,
+                        startDestination = Routes.GALLERY,
+                        modifier = Modifier.padding(outerPadding),
+                    ) {
+                        composable(Routes.GALLERY) {
+                            PresetsGalleryScreen(
+                                viewModel = studioViewModel,
+                                callbacks = GalleryCallbacks(
+                                    onOpenCamera = { navController.navigate(Routes.CAMERA) },
+                                    onOpenSettings = {
+                                        navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                                    },
+                                    onPhotoPicked = { bitmap ->
+                                        studioViewModel.processCapturedPhoto(bitmap)
+                                        navController.navigate(Routes.EDITOR)
+                                    },
+                                ),
+                            )
+                        }
+                        composable(Routes.SAVED) {
+                            SavedPhotosScreen(
+                                viewModel = studioViewModel,
+                                onOpenEditor = { navController.navigate(Routes.EDITOR) },
+                            )
+                        }
+                        composable(Routes.CAMERA) {
+                            CameraScreen(
+                                callbacks = CameraScreenCallbacks(
+                                    activePresetName = PresetCatalog.byId(selectedPreset).displayName,
+                                    onPhotoReady = { bitmap ->
+                                        studioViewModel.processCapturedPhoto(bitmap)
+                                        navController.navigate(Routes.EDITOR)
+                                    },
+                                    onBackToStyles = { navController.popBackStack() },
+                                ),
+                            )
+                        }
+                        composable(Routes.EDITOR) {
+                            EditorScreen(
+                                viewModel = studioViewModel,
+                                callbacks = EditorCallbacks(
+                                    onBack = { navController.popBackStack() },
+                                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                ),
+                            )
+                        }
+                        composable(Routes.SETTINGS) {
+                            StoreSettingsScreen(
+                                viewModel = studioViewModel,
+                                onBack = {
+                                    if (!navController.popBackStack()) {
+                                        navController.navigate(Routes.GALLERY)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -78,6 +154,7 @@ class MainActivity : ComponentActivity() {
 
 private object Routes {
     const val GALLERY = "gallery"
+    const val SAVED = "saved"
     const val CAMERA = "camera"
     const val EDITOR = "editor"
     const val SETTINGS = "settings"

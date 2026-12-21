@@ -1,13 +1,30 @@
 <resources>
     <string name="app_name">Tienda Kids Studio</string>
 
+    <!-- Bottom Navigation -->
+    <string name="nav_styles">Estilos</string>
+    <string name="nav_my_photos">Mis Fotos</string>
+    <string name="nav_store">Mi Tienda</string>
+
     <!-- Styles Gallery (Home) -->
     <string name="gallery_title">Estilos para tus fotos</string>
-    <string name="gallery_subtitle">Toca un diseño para elegirlo y sacar la foto con ese fondo.</string>
+    <string name="gallery_subtitle">Elige un diseño y saca la foto con ese fondo.</string>
     <string name="gallery_cta_camera">Usar \"%1$s\" y Sacar Foto</string>
-    <string name="gallery_cta_pick">Elegir foto de Galería</string>
-    <string name="gallery_store_banner">Tu tienda actual: %1$s — Toca para cambiar nombre</string>
+    <string name="gallery_cta_pick">Galería</string>
+    <string name="gallery_store_banner">Tienda: %1$s — Toca para editar</string>
     <string name="gallery_selected_badge">Elegido</string>
+
+    <!-- Saved Photos Library (Mis Fotos) -->
+    <string name="saved_title">Mis Fotos Editadas</string>
+    <string name="saved_empty_title">Todavía no guardaste fotos</string>
+    <string name="saved_empty_body">Cuando guardes o compartas una foto, aparecerá aquí para reenviarla por WhatsApp o cambiarle el estilo cuando quieras.</string>
+    <string name="saved_btn_share">WhatsApp</string>
+    <string name="saved_btn_edit">Editar</string>
+    <string name="saved_btn_delete">Borrar</string>
+    <string name="saved_delete_confirm_title">¿Borrar esta foto?</string>
+    <string name="saved_delete_confirm_body">Se quitará de Mis Fotos dentro de la app.</string>
+    <string name="saved_delete_confirm_yes">Sí, borrar</string>
+    <string name="saved_delete_confirm_no">Cancelar</string>
 
     <!-- Camera screen -->
     <string name="camera_permission_message">Para sacar fotos de la ropa, primero permite usar la cámara del celular.</string>
@@ -23,30 +40,28 @@
     <string name="camera_btn_flash_on">Luz: Sí</string>
     <string name="camera_btn_flash_off">Luz: No</string>
 
-    <!-- Editor screen -->
+    <!-- One-Screen Editor -->
     <string name="editor_title">Preparar Foto</string>
     <string name="editor_back">Volver</string>
     <string name="editor_processing">Recortando prenda y mejorando colores...</string>
-    <string name="editor_enhancing">Aplicando luz de estudio...</string>
-    <string name="editor_saving">Guardando foto en alta calidad...</string>
-    <string name="editor_saved_ok">¡Foto guardada en tu Galería!</string>
-    <string name="editor_step_enhance">1. Luz y color de la prenda</string>
-    <string name="editor_step_style">2. Estilo de fondo y marco</string>
-    <string name="editor_step_adjust">3. Tamaño de la prenda</string>
-    <string name="editor_step_details">4. Talles y precio (opcional)</string>
+    <string name="editor_saving">Guardando en Mis Fotos y Galería...</string>
+    <string name="editor_preparing_share">Preparando para WhatsApp...</string>
+    <string name="editor_saved_ok">¡Guardada en Mis Fotos y Galería!</string>
+    <string name="editor_tab_style">Estilo</string>
+    <string name="editor_tab_light">Luz y Tamaño</string>
+    <string name="editor_tab_price">Tallas y S/</string>
     <string name="editor_btn_smaller">Más chica</string>
     <string name="editor_btn_center">Centrar</string>
     <string name="editor_btn_larger">Más grande</string>
-    <string name="editor_format_label">Formato de foto</string>
-    <string name="editor_field_sizes">Talles</string>
-    <string name="editor_field_price">Precio</string>
-    <string name="editor_field_price_hint">Ej: $19.900</string>
-    <string name="editor_field_title">Nombre de la prenda</string>
+    <string name="editor_field_sizes">Tallas</string>
+    <string name="editor_field_regular_price">Precio (S/)</string>
+    <string name="editor_field_regular_hint">Ej: 59.90</string>
+    <string name="editor_field_offer_price">Oferta (S/)</string>
+    <string name="editor_field_offer_hint">Ej: 45.00</string>
     <string name="editor_field_badge">Etiqueta</string>
-    <string name="editor_field_badge_hint">Ej: 100% ALGODÓN</string>
     <string name="editor_no_badge">Sin etiqueta</string>
-    <string name="editor_btn_save">Guardar Foto</string>
-    <string name="editor_btn_share">Enviar por WhatsApp</string>
+    <string name="editor_btn_save">Guardar</string>
+    <string name="editor_btn_share">WhatsApp</string>
     <string name="editor_preview_cd">Vista previa de la foto de producto</string>
 
     <!-- Store settings screen -->
