@@ -47,6 +47,27 @@ class WhatsAppCaptionBuilderTest {
     }
 
     @Test
+    fun `includes ai description when present and omits it when blank`() {
+        val withDesc = WhatsAppCaptionBuilder.build(
+            ShareCaptionInput(
+                storeName = "Nube Kids",
+                metadata = PhotoMetadata(
+                    productTitle = "Vestido floral rosa",
+                    aiDescription = "Fresco, cómodo y con lindo estampado de flores para cualquier ocasión.",
+                    regularPrice = "55.00",
+                ),
+            ),
+        )
+        assertTrue(withDesc.contains("👕 *Vestido floral rosa*"))
+        assertTrue(withDesc.contains("💬 Fresco, cómodo y con lindo estampado de flores"))
+
+        val withoutDesc = WhatsAppCaptionBuilder.build(
+            ShareCaptionInput("Nube Kids", PhotoMetadata(regularPrice = "55.00")),
+        )
+        assertTrue(!withoutDesc.contains("💬"))
+    }
+
+    @Test
     fun `formats WhatsApp strikethrough and bold for offer prices`() {
         val text = WhatsAppCaptionBuilder.build(
             ShareCaptionInput(

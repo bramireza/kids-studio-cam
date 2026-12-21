@@ -14,6 +14,8 @@ import com.tiendakids.studiocam.data.MediaStoreExporter
 import com.tiendakids.studiocam.data.PhotoProjectRepository
 import com.tiendakids.studiocam.data.SaveProjectRequest
 import com.tiendakids.studiocam.data.StoreConfigRepository
+import com.tiendakids.studiocam.data.ai.GarmentAiDescriber
+import com.tiendakids.studiocam.domain.ai.GarmentAiResult
 import com.tiendakids.studiocam.domain.imaging.EnhancementMode
 import com.tiendakids.studiocam.domain.model.AspectRatioFormat
 import com.tiendakids.studiocam.domain.model.PhotoMetadata
@@ -46,6 +48,7 @@ import kotlinx.coroutines.withContext
 data class EditorUiState(
     val activeProjectId: String? = null,
     val isProcessing: Boolean = false,
+    val isDescribingAi: Boolean = false,
     val previewBitmap: Bitmap? = null,
     val metadata: PhotoMetadata = PhotoMetadata(),
     val statusMessage: String? = null,
@@ -70,6 +73,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val renderer = TemplateCanvasRenderer(application)
     private val exporter = MediaStoreExporter(application)
     private val updateManager = AppUpdateManager(application)
+    private val aiDescriber = GarmentAiDescriber()
 
     val storeConfig: StateFlow<StoreConfig> = configRepository.configFlow.stateIn(
         scope = viewModelScope,
@@ -136,6 +140,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     activeProjectId = null,
                     isProcessing = true,
+                    isDescribingAi = false,
                     previewBitmap = null,
                     metadata = initialMetadata,
                     statusMessage = getApplication<Application>().getString(R.string.editor_processing),
@@ -168,6 +173,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     activeProjectId = project.id,
                     isProcessing = true,
+                    isDescribingAi = false,
                     previewBitmap = null,
                     metadata = project.metadata,
                     statusMessage = getApplication<Application>().getString(R.string.editor_processing),
@@ -188,9 +194,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun updateMetadata(debounce: Boolean = false, transform: (PhotoMetadata) -> PhotoMetadata) {
+    fun updateMetadata(
+        debounce: Boolean = false,
+        reRender: Boolean = true,
+        transform: (PhotoMetadata) -> PhotoMetadata,
+    ) {
         val next = transform(_editorState.value.metadata)
         _editorState.update { it.copy(metadata = next, isDirty = true, savedConfirmation = null) }
+        if (!reRender) return
         val baseCutout = rawCutout ?: return
 
         renderJob?.cancel()
@@ -198,6 +209,51 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             if (debounce) delay(110L)
             val enhanced = getOrEnhance(baseCutout, next.enhancementMode)
             renderPreview(enhanced, next, storeConfig.value)
+        }
+    }
+
+    fun describeGarmentWithAi() {
+        val snapshot = _editorState.value
+        if (snapshot.isDescribingAi || snapshot.isProcessing) return
+        val sourceBitmap = rawCutout ?: snapshot.previewBitmap ?: return
+        val category = PresetCatalog.byId(snapshot.metadata.preset).category
+        val app = getApplication<Application>()
+
+        _editorState.update { it.copy(isDescribingAi = true) }
+        viewModelScope.launch {
+            when (val result = aiDescriber.describe(sourceBitmap, category)) {
+                is GarmentAiResult.Success -> {
+                    _editorState.update { current ->
+                        val updatedMeta = current.metadata.copy(
+                            productTitle = result.suggestion.title.ifBlank { current.metadata.productTitle },
+                            aiDescription = result.suggestion.description.ifBlank { current.metadata.aiDescription },
+                        )
+                        current.copy(
+                            isDescribingAi = false,
+                            metadata = updatedMeta,
+                            isDirty = true,
+                            savedConfirmation = null,
+                            statusMessage = app.getString(R.string.editor_ai_done),
+                        )
+                    }
+                }
+                GarmentAiResult.NoInternet -> {
+                    _editorState.update {
+                        it.copy(
+                            isDescribingAi = false,
+                            statusMessage = app.getString(R.string.editor_ai_offline),
+                        )
+                    }
+                }
+                GarmentAiResult.Unavailable -> {
+                    _editorState.update {
+                        it.copy(
+                            isDescribingAi = false,
+                            statusMessage = app.getString(R.string.editor_ai_error),
+                        )
+                    }
+                }
+            }
         }
     }
 

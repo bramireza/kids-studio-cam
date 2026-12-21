@@ -4,6 +4,7 @@ import com.tiendakids.studiocam.domain.imaging.EnhancementMode
 
 data class PhotoMetadata(
     val productTitle: String = "",
+    val aiDescription: String = "",
     val sizeRange: String = "Tallas 2 al 8",
     val regularPrice: String = "",
     val offerPrice: String = "",

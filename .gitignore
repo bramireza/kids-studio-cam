@@ -18,3 +18,5 @@ site/public/parts/
 site/public/version.json
 site/public/*.apk
 site/public/*.zip
+.wrangler/
+node_modules/

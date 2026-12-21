@@ -93,6 +93,7 @@ class PhotoProjectRepository(private val context: Context) {
             val enhanceName = json.optString("enhancementMode", EnhancementMode.ESTUDIO.name)
             val meta = PhotoMetadata(
                 productTitle = json.optString("productTitle", ""),
+                aiDescription = json.optString("aiDescription", ""),
                 sizeRange = json.optString("sizeRange", "Tallas 2 al 8"),
                 regularPrice = json.optString("regularPrice", ""),
                 offerPrice = json.optString("offerPrice", ""),
@@ -122,6 +123,7 @@ class PhotoProjectRepository(private val context: Context) {
             put("id", id)
             put("createdAtMillis", createdAtMillis)
             put("productTitle", metadata.productTitle)
+            put("aiDescription", metadata.aiDescription)
             put("sizeRange", metadata.sizeRange)
             put("regularPrice", metadata.regularPrice)
             put("offerPrice", metadata.offerPrice)

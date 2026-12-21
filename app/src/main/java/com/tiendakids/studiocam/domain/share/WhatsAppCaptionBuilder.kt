@@ -22,7 +22,12 @@ object WhatsAppCaptionBuilder {
 
         val title = meta.productTitle.trim()
         if (title.isNotEmpty()) {
-            lines.add("👕 $title")
+            lines.add("👕 *$title*")
+        }
+
+        val description = meta.aiDescription.trim()
+        if (description.isNotEmpty()) {
+            lines.add("💬 $description")
         }
 
         val sizes = meta.sizeRange.trim()

@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -281,7 +282,7 @@ fun EditorScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 220.dp)
+                            .heightIn(max = 260.dp)
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
@@ -743,6 +744,47 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = { viewModel.describeGarmentWithAi() },
+            enabled = !state.isDescribingAi && !state.isProcessing,
+            shape = RoundedCornerShape(20.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = studioColors.actionPrimary,
+                contentColor = studioColors.onActionPrimary,
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+        ) {
+            if (state.isDescribingAi) {
+                CircularProgressIndicator(
+                    color = studioColors.onActionPrimary,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = stringResource(
+                    when {
+                        state.isDescribingAi -> R.string.editor_ai_loading
+                        meta.aiDescription.isNotBlank() -> R.string.editor_btn_ai_redesc
+                        else -> R.string.editor_btn_ai_describe
+                    },
+                ),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -830,7 +872,9 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
             )
             TextField(
                 value = meta.productTitle,
-                onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(productTitle = value) } },
+                onValueChange = { value ->
+                    viewModel.updateMetadata(reRender = false) { it.copy(productTitle = value) }
+                },
                 label = {
                     Text(
                         text = stringResource(R.string.editor_field_product_name),
@@ -846,6 +890,33 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
                 modifier = Modifier.weight(1f),
             )
         }
+
+        TextField(
+            value = meta.aiDescription,
+            onValueChange = { value ->
+                viewModel.updateMetadata(reRender = false) { it.copy(aiDescription = value) }
+            },
+            label = {
+                Text(
+                    text = stringResource(R.string.editor_field_description),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.editor_field_description_hint),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            minLines = 2,
+            maxLines = 3,
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

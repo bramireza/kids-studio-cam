@@ -65,6 +65,14 @@
     <string name="editor_field_offer_hint">45.00</string>
     <string name="editor_field_product_name">Prenda</string>
     <string name="editor_field_product_hint">Ej: Vestido floral</string>
+    <string name="editor_field_description">Descripción para WhatsApp</string>
+    <string name="editor_field_description_hint">Toca "Describir con IA" o escribe aquí…</string>
+    <string name="editor_btn_ai_describe">Describir prenda con IA</string>
+    <string name="editor_btn_ai_redesc">Volver a describir con IA</string>
+    <string name="editor_ai_loading">Analizando prenda con IA…</string>
+    <string name="editor_ai_done">¡Listo! Nombre y descripción creados con IA</string>
+    <string name="editor_ai_offline">Sin internet: puedes escribir el nombre manualmente</string>
+    <string name="editor_ai_error">No se pudo describir ahora. Intenta de nuevo.</string>
     <string name="editor_field_badge">Etiqueta</string>
     <string name="editor_no_badge">Sin etiqueta</string>
     <string name="editor_btn_save">Guardar</string>
