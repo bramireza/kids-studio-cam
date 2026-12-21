@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -27,9 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,11 +59,15 @@ import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetDefinition
 import com.tiendakids.studiocam.ui.StudioViewModel
+import com.tiendakids.studiocam.ui.about.TopBarUpdateAndInfoActions
+import com.tiendakids.studiocam.ui.about.TopBarUpdateCallbacks
+import com.tiendakids.studiocam.ui.theme.LocalStudioColors
 
 data class GalleryCallbacks(
     val onOpenCamera: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onPhotoPicked: (Bitmap) -> Unit,
+    val onOpenAbout: () -> Unit,
 )
 
 private data class PresetPreviewCardModel(
@@ -80,7 +86,9 @@ fun PresetsGalleryScreen(
     val storeConfig by viewModel.storeConfig.collectAsState()
     val selectedPresetId by viewModel.selectedPreset.collectAsState()
     val previews by viewModel.galleryPreviews.collectAsState()
+    val updateState by viewModel.updateState.collectAsState()
     val context = LocalContext.current
+    val studioColors = LocalStudioColors.current
     val selectedDef = PresetCatalog.byId(selectedPresetId)
 
     val galleryPicker = rememberLauncherForActivityResult(
@@ -93,50 +101,72 @@ fun PresetsGalleryScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 title = {
                     Text(
                         text = stringResource(R.string.gallery_title),
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                actions = {
+                    TopBarUpdateAndInfoActions(
+                        callbacks = TopBarUpdateCallbacks(
+                            updateState = updateState,
+                            onInstallUpdate = { release ->
+                                viewModel.downloadAndInstallUpdate(release) { intent ->
+                                    context.startActivity(intent)
+                                }
+                            },
+                            onRetryCheck = { viewModel.checkForUpdates(isStartup = false) },
+                            onOpenAbout = callbacks.onOpenAbout,
+                        ),
                     )
                 },
             )
         },
         bottomBar = {
-            Surface(tonalElevation = 4.dp, shadowElevation = 6.dp) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, studioColors.hairlineBorder),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedButton(
                         onClick = { galleryPicker.launch("image/*") },
-                        modifier = Modifier.height(54.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.heightIn(min = 52.dp),
                     ) {
                         Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(20.dp))
                         Text(
                             text = stringResource(R.string.gallery_cta_pick),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(start = 6.dp),
                         )
                     }
                     Button(
                         onClick = callbacks.onOpenCamera,
+                        shape = MaterialTheme.shapes.medium,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF258A4E),
-                            contentColor = Color.White,
+                            containerColor = studioColors.actionGreen,
+                            contentColor = studioColors.onActionGreen,
                         ),
-                        modifier = Modifier.weight(1f).height(54.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     ) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(20.dp))
                         Text(
                             text = stringResource(R.string.gallery_cta_camera, selectedDef.displayName),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 6.dp),
                         )
@@ -153,23 +183,34 @@ fun PresetsGalleryScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(14.dp),
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable(onClick = callbacks.onOpenSettings),
             ) {
-                Text(
-                    text = stringResource(R.string.gallery_store_banner, storeConfig.storeName),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Storefront,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.gallery_store_banner, storeConfig.storeName),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
 
             Text(
@@ -196,7 +237,7 @@ fun PresetsGalleryScreen(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
@@ -206,13 +247,14 @@ private fun PresetPreviewCard(
     model: PresetPreviewCardModel,
     modifier: Modifier = Modifier,
 ) {
+    val studioColors = LocalStudioColors.current
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            width = if (model.selected) 3.dp else 1.dp,
-            color = if (model.selected) Color(0xFF258A4E) else MaterialTheme.colorScheme.outlineVariant,
+            width = if (model.selected) 2.5.dp else 1.dp,
+            color = if (model.selected) studioColors.actionGreen else studioColors.hairlineBorder,
         ),
-        tonalElevation = if (model.selected) 4.dp else 1.dp,
         modifier = modifier.clickable(onClick = model.onSelect),
     ) {
         Column {
@@ -220,7 +262,7 @@ private fun PresetPreviewCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .background(Color(model.preset.palette.backgroundPrimary)),
+                    .background(studioColors.skeletonBase),
                 contentAlignment = Alignment.Center,
             ) {
                 if (model.preview != null) {
@@ -230,14 +272,12 @@ private fun PresetPreviewCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                } else {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
                 }
 
                 if (model.selected) {
                     Surface(
-                        color = Color(0xFF258A4E),
-                        shape = RoundedCornerShape(12.dp),
+                        color = studioColors.actionGreen,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(8.dp),
@@ -251,12 +291,12 @@ private fun PresetPreviewCard(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = stringResource(R.string.gallery_selected_badge),
                                 color = Color.White,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -266,11 +306,12 @@ private fun PresetPreviewCard(
 
             Text(
                 text = model.preset.displayName,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (model.selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             )
         }
     }

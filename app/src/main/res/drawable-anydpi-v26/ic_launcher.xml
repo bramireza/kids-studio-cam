@@ -5,4 +5,9 @@
             android:drawable="@drawable/logo"
             android:inset="21%" />
     </foreground>
+    <monochrome>
+        <inset
+            android:drawable="@drawable/logo_monochrome"
+            android:inset="21%" />
+    </monochrome>
 </adaptive-icon>

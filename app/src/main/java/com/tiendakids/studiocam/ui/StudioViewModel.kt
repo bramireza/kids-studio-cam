@@ -56,7 +56,7 @@ sealed interface UpdateUiState {
     data object Checking : UpdateUiState
     data object UpToDate : UpdateUiState
     data class Available(val release: ReleaseInfo) : UpdateUiState
-    data object Downloading : UpdateUiState
+    data class Downloading(val progressPercent: Int) : UpdateUiState
     data object Error : UpdateUiState
 }
 
@@ -90,6 +90,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
+    private val _startupUpdatePopup = MutableStateFlow<ReleaseInfo?>(null)
+    val startupUpdatePopup: StateFlow<ReleaseInfo?> = _startupUpdatePopup.asStateFlow()
+
     private var rawCutout: Bitmap? = null
     private var lastSavedProject: SavedPhotoProject? = null
     private val enhancedCache = mutableMapOf<EnhancementMode, Bitmap>()
@@ -98,15 +101,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var renderJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            refreshSavedProjects()
-        }
+        viewModelScope.launch { refreshSavedProjects() }
         viewModelScope.launch {
             storeConfig.collectLatest { config ->
                 _selectedPreset.value = config.defaultPreset
                 rebuildGalleryPreviews(config)
             }
         }
+        checkForUpdates(isStartup = true)
     }
 
     fun selectPresetForCapture(presetId: PresetId) {
@@ -252,31 +254,54 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun checkForUpdates() {
+    fun checkForUpdates(isStartup: Boolean = false) {
         viewModelScope.launch {
-            _updateState.value = UpdateUiState.Checking
+            if (!isStartup) {
+                _updateState.value = UpdateUiState.Checking
+            }
             runCatching { updateManager.checkForUpdate() }
                 .onSuccess { decision ->
-                    _updateState.value = when (decision) {
-                        is UpdateDecision.UpdateAvailable -> UpdateUiState.Available(decision.release)
-                        UpdateDecision.UpToDate -> UpdateUiState.UpToDate
-                        is UpdateDecision.InvalidMetadata -> UpdateUiState.Error
+                    when (decision) {
+                        is UpdateDecision.UpdateAvailable -> {
+                            _updateState.value = UpdateUiState.Available(decision.release)
+                            if (isStartup && updateManager.shouldShowStartupPopup(decision.release.versionCode)) {
+                                updateManager.markStartupPopupShown(decision.release.versionCode)
+                                _startupUpdatePopup.value = decision.release
+                            }
+                        }
+                        UpdateDecision.UpToDate -> {
+                            if (!isStartup) _updateState.value = UpdateUiState.UpToDate
+                        }
+                        is UpdateDecision.InvalidMetadata -> {
+                            if (!isStartup) _updateState.value = UpdateUiState.Error
+                        }
                     }
                 }
-                .onFailure { _updateState.value = UpdateUiState.Error }
+                .onFailure {
+                    if (!isStartup) _updateState.value = UpdateUiState.Error
+                }
         }
     }
 
+    fun dismissStartupUpdatePopup() {
+        _startupUpdatePopup.value = null
+    }
+
     fun downloadAndInstallUpdate(release: ReleaseInfo, onReadyToInstall: (Intent) -> Unit) {
+        _startupUpdatePopup.value = null
         viewModelScope.launch {
-            _updateState.value = UpdateUiState.Downloading
+            _updateState.value = UpdateUiState.Downloading(progressPercent = 0)
             runCatching {
-                val apkUri = updateManager.downloadAndVerify(release)
+                val apkUri = updateManager.downloadAndVerify(release) { pct ->
+                    _updateState.value = UpdateUiState.Downloading(progressPercent = pct)
+                }
                 updateManager.buildInstallIntent(apkUri)
             }.onSuccess { intent ->
                 _updateState.value = UpdateUiState.Available(release)
                 onReadyToInstall(intent)
-            }.onFailure { _updateState.value = UpdateUiState.Error }
+            }.onFailure {
+                _updateState.value = UpdateUiState.Error
+            }
         }
     }
 

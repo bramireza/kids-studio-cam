@@ -82,15 +82,30 @@
     <string name="settings_error_subtitle_long">El texto secundario es muy largo.</string>
     <string name="settings_error_badge_long">La etiqueta es muy larga.</string>
 
-    <!-- Self update -->
+    <!-- Self update & About -->
     <string name="update_section_title">Actualizaciones de la app</string>
     <string name="update_current_version">Versión instalada: %1$s</string>
     <string name="update_btn_check">Buscar actualización</string>
     <string name="update_checking">Buscando nueva versión...</string>
     <string name="update_up_to_date">Ya tienes la última versión instalada.</string>
     <string name="update_available">Nueva versión %1$s disponible</string>
-    <string name="update_btn_install">Descargar e instalar ahora</string>
-    <string name="update_downloading">Descargando y verificando seguridad...</string>
-    <string name="update_error">No se pudo verificar actualizaciones. Revisa tu conexión.</string>
+    <string name="update_popup_title">Nueva versión disponible (%1$s)</string>
+    <string name="update_popup_body">Hay una mejora lista para instalar. Tus fotos guardadas y nombre de tienda se mantienen intactos.</string>
+    <string name="update_btn_install">Actualizar ahora</string>
+    <string name="update_btn_later">Más tarde</string>
+    <string name="update_topbar_button">Actualizar</string>
+    <string name="update_topbar_progress">%1$d%%</string>
+    <string name="update_btn_retry">Reintentar</string>
+    <string name="update_downloading">Descargando (%1$d%%) y verificando seguridad...</string>
+    <string name="update_error">No se pudo actualizar. Revisa tu conexión e intenta de nuevo.</string>
+    <string name="about_cd">Información de la aplicación</string>
+    <string name="about_title">Acerca de la app</string>
+    <string name="about_version_row">Versión: %1$s (código %2$d)</string>
+    <string name="about_package_row">Paquete: %1$s</string>
+    <string name="about_device_row">Android API %1$d • %2$s</string>
+    <string name="about_site_row">Sitio: %1$s</string>
+    <string name="about_btn_copy">Copiar info</string>
+    <string name="about_copied_toast">Información copiada</string>
+    <string name="about_btn_close">Cerrar</string>
     <string name="share_chooser_title">Enviar foto de producto</string>
 </resources>

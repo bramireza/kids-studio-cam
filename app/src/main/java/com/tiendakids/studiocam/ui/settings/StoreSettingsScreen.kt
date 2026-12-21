@@ -4,16 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -30,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,23 +41,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tiendakids.studiocam.BuildConfig
 import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.domain.model.AspectRatioFormat
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.StoreConfigError
 import com.tiendakids.studiocam.domain.model.ValidationResult
+import com.tiendakids.studiocam.domain.update.ReleaseInfo
 import com.tiendakids.studiocam.ui.StudioViewModel
 import com.tiendakids.studiocam.ui.UpdateUiState
+import com.tiendakids.studiocam.ui.about.TopBarUpdateAndInfoActions
+import com.tiendakids.studiocam.ui.about.TopBarUpdateCallbacks
+import com.tiendakids.studiocam.ui.theme.LocalStudioColors
+
+data class SettingsCallbacks(
+    val onBack: () -> Unit,
+    val onOpenAbout: () -> Unit,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StoreSettingsScreen(
     viewModel: StudioViewModel,
-    onBack: () -> Unit,
+    callbacks: SettingsCallbacks,
 ) {
     val savedConfig by viewModel.storeConfig.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
@@ -78,16 +91,39 @@ fun StoreSettingsScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+                title = {
+                    Text(
+                        text = stringResource(R.string.settings_title),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = callbacks.onBack, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.editor_back),
                         )
                     }
+                },
+                actions = {
+                    TopBarUpdateAndInfoActions(
+                        callbacks = TopBarUpdateCallbacks(
+                            updateState = updateState,
+                            onInstallUpdate = { release ->
+                                viewModel.downloadAndInstallUpdate(release) { intent ->
+                                    context.startActivity(intent)
+                                }
+                            },
+                            onRetryCheck = { viewModel.checkForUpdates(isStartup = false) },
+                            onOpenAbout = callbacks.onOpenAbout,
+                        ),
+                    )
                 },
             )
         },
@@ -129,7 +165,8 @@ fun StoreSettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = { logoPicker.launch(arrayOf("image/*")) },
-                    modifier = Modifier.height(50.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(
                         stringResource(
@@ -140,7 +177,8 @@ fun StoreSettingsScreen(
                 if (draft.logoUri != null) {
                     OutlinedButton(
                         onClick = { draft = draft.copy(logoUri = null) },
-                        modifier = Modifier.height(50.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(stringResource(R.string.settings_logo_remove))
                     }
@@ -150,7 +188,6 @@ fun StoreSettingsScreen(
             Text(
                 text = stringResource(R.string.settings_default_style),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
             )
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -168,7 +205,6 @@ fun StoreSettingsScreen(
             Text(
                 text = stringResource(R.string.settings_default_format),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
             )
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -188,6 +224,7 @@ fun StoreSettingsScreen(
                     text = errorText.orEmpty(),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
 
@@ -197,7 +234,7 @@ fun StoreSettingsScreen(
                         when (result) {
                             ValidationResult.Valid -> {
                                 errorText = null
-                                onBack()
+                                callbacks.onBack()
                             }
                             is ValidationResult.Invalid -> {
                                 errorText = formatValidationErrors(context, result.errors)
@@ -205,16 +242,17 @@ fun StoreSettingsScreen(
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             ) {
-                Text(stringResource(R.string.settings_save), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.settings_save), style = MaterialTheme.typography.labelLarge)
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             AppUpdateCard(
                 updateState = updateState,
-                onCheck = { viewModel.checkForUpdates() },
+                onCheck = { viewModel.checkForUpdates(isStartup = false) },
                 onInstall = { release ->
                     viewModel.downloadAndInstallUpdate(release) { installIntent ->
                         context.startActivity(installIntent)
@@ -229,11 +267,13 @@ fun StoreSettingsScreen(
 private fun AppUpdateCard(
     updateState: UpdateUiState,
     onCheck: () -> Unit,
-    onInstall: (com.tiendakids.studiocam.domain.update.ReleaseInfo) -> Unit,
+    onInstall: (ReleaseInfo) -> Unit,
 ) {
+    val studioColors = LocalStudioColors.current
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = 2.dp,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, studioColors.hairlineBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -243,20 +283,34 @@ private fun AppUpdateCard(
             Text(
                 text = stringResource(R.string.update_section_title),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
             )
             Text(
                 text = stringResource(R.string.update_current_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             when (updateState) {
-                UpdateUiState.Idle -> OutlinedButton(onClick = onCheck, modifier = Modifier.height(50.dp)) {
+                UpdateUiState.Idle -> OutlinedButton(
+                    onClick = onCheck,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(R.string.update_btn_check))
                 }
-                UpdateUiState.Checking -> Text(stringResource(R.string.update_checking))
+                UpdateUiState.Checking -> Text(
+                    text = stringResource(R.string.update_checking),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
                 UpdateUiState.UpToDate -> {
-                    Text(stringResource(R.string.update_up_to_date))
-                    OutlinedButton(onClick = onCheck, modifier = Modifier.height(50.dp)) {
+                    Text(
+                        text = stringResource(R.string.update_up_to_date),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    OutlinedButton(
+                        onClick = onCheck,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
                         Text(stringResource(R.string.update_btn_check))
                     }
                 }
@@ -267,19 +321,28 @@ private fun AppUpdateCard(
                     )
                     Button(
                         onClick = { onInstall(updateState.release) },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) {
-                        Text(stringResource(R.string.update_btn_install), fontSize = 16.sp)
+                        Text(stringResource(R.string.update_btn_install), style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                UpdateUiState.Downloading -> Text(stringResource(R.string.update_downloading))
+                is UpdateUiState.Downloading -> Text(
+                    text = stringResource(R.string.update_downloading, updateState.progressPercent),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
                 UpdateUiState.Error -> {
                     Text(
                         text = stringResource(R.string.update_error),
                         color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    OutlinedButton(onClick = onCheck, modifier = Modifier.height(50.dp)) {
-                        Text(stringResource(R.string.update_btn_check))
+                    OutlinedButton(
+                        onClick = onCheck,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.update_btn_retry))
                     }
                 }
             }

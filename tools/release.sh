@@ -23,21 +23,22 @@ if [ ! -f "$APK" ]; then
   exit 1
 fi
 
-echo "==> 3. Verifying APK signature..."
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
+echo "==> 3. Verifying APK signature & badging..."
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | grep -E "Verifies|Verified using|Signer #1"
+"$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-debuggable)" || true
 
 VERSION_CODE=$(grep -E '^\s*versionCode\s*=' app/build.gradle.kts | head -n1 | grep -oE '[0-9]+')
 VERSION_NAME=$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
 APK_BYTES=$(stat -c '%s' "$APK")
 APK_SHA256=$(sha256sum "$APK" | awk '{print $1}')
 APK_MB=$(awk "BEGIN {printf \"%.1f\", $APK_BYTES / 1048576}")
+RELEASE_DATE=$(date -u +"%Y-%m-%d")
 
 echo "==> 4. Preparing Cloudflare Pages assets (v${VERSION_NAME}, code ${VERSION_CODE}, ${APK_MB} MB)..."
 PARTS_DIR="$REPO_ROOT/site/public/parts"
 rm -rf "$PARTS_DIR"
 mkdir -p "$PARTS_DIR"
 
-# Split into 20 MB chunks so Cloudflare Pages' 25 MiB per-file limit is never exceeded
 split -b 20971520 -d -a 1 "$APK" "$PARTS_DIR/apk-"
 PART_COUNT=$(ls -1 "$PARTS_DIR"/apk-* | wc -l)
 
@@ -54,6 +55,8 @@ EOF
 sed -i -E "s/const PART_COUNT = [0-9]+;/const PART_COUNT = $PART_COUNT;/" "$REPO_ROOT/site/functions/descargar.js"
 sed -i -E "s/const APK_BYTES = [0-9]+;/const APK_BYTES = $APK_BYTES;/" "$REPO_ROOT/site/functions/descargar.js"
 sed -i -E "s/data-version-badge>[^<]*/data-version-badge>Android • Versión $VERSION_NAME ($APK_MB MB)/" "$REPO_ROOT/site/public/index.html"
+sed -i -E "s/data-release-sha>[^<]*/data-release-sha>$APK_SHA256/" "$REPO_ROOT/site/public/index.html"
+sed -i -E "s/data-release-date>[^<]*/data-release-date>$RELEASE_DATE/" "$REPO_ROOT/site/public/index.html"
 
 echo "==> Release ready!"
 echo "    APK:     $APK"

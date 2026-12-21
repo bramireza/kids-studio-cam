@@ -18,6 +18,17 @@ import java.net.URL
 import java.security.MessageDigest
 
 class AppUpdateManager(private val context: Context) {
+    private val prefs by lazy {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun shouldShowStartupPopup(versionCode: Int): Boolean =
+        prefs.getInt(KEY_PROMPTED_VERSION, -1) < versionCode
+
+    fun markStartupPopupShown(versionCode: Int) {
+        prefs.edit().putInt(KEY_PROMPTED_VERSION, versionCode).apply()
+    }
+
     suspend fun checkForUpdate(): UpdateDecision = withContext(Dispatchers.IO) {
         val url = URL("${BuildConfig.UPDATE_BASE_URL}/version.json")
         val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -44,7 +55,10 @@ class AppUpdateManager(private val context: Context) {
         }
     }
 
-    suspend fun downloadAndVerify(release: ReleaseInfo): Uri = withContext(Dispatchers.IO) {
+    suspend fun downloadAndVerify(
+        release: ReleaseInfo,
+        onProgress: (Int) -> Unit,
+    ): Uri = withContext(Dispatchers.IO) {
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         val apkFile = File(updatesDir, "tienda-kids-studio-${release.versionName}.apk")
         val url = URL("${BuildConfig.UPDATE_BASE_URL}${release.downloadPath}")
@@ -57,7 +71,11 @@ class AppUpdateManager(private val context: Context) {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Download failed with HTTP ${conn.responseCode}")
             }
+            val expectedTotal = release.sizeBytes.takeIf { it > 0L } ?: conn.contentLengthLong
             val digest = MessageDigest.getInstance("SHA-256")
+            var downloaded = 0L
+            var lastReportedPct = -1
+
             conn.inputStream.use { input ->
                 apkFile.outputStream().use { output ->
                     val buffer = ByteArray(16_384)
@@ -66,14 +84,24 @@ class AppUpdateManager(private val context: Context) {
                         if (read <= 0) break
                         digest.update(buffer, 0, read)
                         output.write(buffer, 0, read)
+                        downloaded += read
+                        if (expectedTotal > 0L) {
+                            val pct = ((downloaded * 100L) / expectedTotal).toInt().coerceIn(0, 100)
+                            if (pct != lastReportedPct) {
+                                lastReportedPct = pct
+                                onProgress(pct)
+                            }
+                        }
                     }
                 }
             }
+
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (!actualSha.equals(release.sha256, ignoreCase = true)) {
                 apkFile.delete()
                 throw IOException("APK SHA-256 verification failed")
             }
+            onProgress(100)
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         } finally {
             conn.disconnect()
@@ -83,5 +111,10 @@ class AppUpdateManager(private val context: Context) {
     fun buildInstallIntent(apkUri: Uri): Intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(apkUri, "application/vnd.android.package-archive")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    private companion object {
+        const val PREFS_NAME = "update_prefs"
+        const val KEY_PROMPTED_VERSION = "last_prompted_version_code"
     }
 }

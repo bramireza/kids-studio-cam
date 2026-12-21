@@ -1,8 +1,9 @@
 package com.tiendakids.studiocam.ui.editor
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +48,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,6 +66,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +81,7 @@ import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetDefinition
 import com.tiendakids.studiocam.imaging.BackgroundPainter
 import com.tiendakids.studiocam.ui.StudioViewModel
+import com.tiendakids.studiocam.ui.theme.LocalStudioColors
 
 data class EditorCallbacks(
     val onBack: () -> Unit,
@@ -93,6 +99,7 @@ fun EditorScreen(
 ) {
     val state by viewModel.editorState.collectAsState()
     val context = LocalContext.current
+    val studioColors = LocalStudioColors.current
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -105,18 +112,21 @@ fun EditorScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         modifier = Modifier.imePadding(),
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 title = {
                     Text(
                         text = stringResource(R.string.editor_title),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = callbacks.onBack) {
+                    IconButton(onClick = callbacks.onBack, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.editor_back),
@@ -124,12 +134,15 @@ fun EditorScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = callbacks.onOpenSettings) {
+                    TextButton(
+                        onClick = callbacks.onOpenSettings,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
                         Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(
                             text = stringResource(R.string.camera_btn_store),
                             modifier = Modifier.padding(start = 4.dp),
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 },
@@ -142,7 +155,6 @@ fun EditorScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            // PINNED PREVIEW: Always fills available top half and NEVER scrolls off-screen
             PinnedPreviewStage(
                 viewModel = viewModel,
                 modifier = Modifier
@@ -151,10 +163,9 @@ fun EditorScreen(
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
 
-            // COMPACT TABBED CONTROL DECK: Fits cleanly in one single screen
             Surface(
-                tonalElevation = 3.dp,
-                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, studioColors.hairlineBorder),
                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -164,17 +175,22 @@ fun EditorScreen(
                         stringResource(R.string.editor_tab_light),
                         stringResource(R.string.editor_tab_price),
                     )
-                    TabRow(selectedTabIndex = selectedTab) {
+                    TabRow(
+                        selectedTabIndex = selectedTab,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
                         tabTitles.forEachIndexed { idx, title ->
                             Tab(
                                 selected = selectedTab == idx,
                                 onClick = { selectedTab = idx },
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 text = {
                                     Text(
                                         text = title,
                                         fontWeight = if (selectedTab == idx) FontWeight.ExtraBold else FontWeight.Medium,
                                         fontSize = 14.sp,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 },
                             )
@@ -214,9 +230,12 @@ private fun PinnedPreviewStage(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.editorState.collectAsState()
+    val studioColors = LocalStudioColors.current
+
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = Color(0xFFEBE4D8),
+        shape = MaterialTheme.shapes.large,
+        color = studioColors.canvasStage,
+        border = BorderStroke(1.dp, studioColors.hairlineBorder),
         modifier = modifier.pointerInput(Unit) {
             detectTransformGestures { _, pan, zoom, _ ->
                 viewModel.updateMetadata { current ->
@@ -230,17 +249,26 @@ private fun PinnedPreviewStage(
         },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val preview = state.previewBitmap
-            if (preview != null) {
-                Image(
-                    bitmap = preview.asImageBitmap(),
-                    contentDescription = stringResource(R.string.editor_preview_cd),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(4.dp),
-                )
+            Crossfade(
+                targetState = state.previewBitmap,
+                animationSpec = tween(durationMillis = 160),
+                label = "previewCrossfade",
+            ) { preview ->
+                if (preview != null) {
+                    Image(
+                        bitmap = preview.asImageBitmap(),
+                        contentDescription = stringResource(R.string.editor_preview_cd),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(6.dp),
+                    )
+                }
             }
             if (state.isProcessing) {
-                Surface(color = Color(0xCC2B2623), shape = RoundedCornerShape(14.dp)) {
+                Surface(
+                    color = Color(0xD926211D),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -250,8 +278,7 @@ private fun PinnedPreviewStage(
                         Text(
                             text = state.statusMessage ?: stringResource(R.string.editor_processing),
                             color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 }
@@ -305,11 +332,13 @@ private fun CompactPresetTile(
     selected: Boolean,
     onSelect: () -> Unit,
 ) {
+    val studioColors = LocalStudioColors.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            width = if (selected) 3.dp else 1.dp,
-            color = if (selected) Color(0xFF258A4E) else MaterialTheme.colorScheme.outlineVariant,
+            width = if (selected) 2.5.dp else 1.dp,
+            color = if (selected) studioColors.actionGreen else studioColors.hairlineBorder,
         ),
         modifier = Modifier
             .width(96.dp)
@@ -364,7 +393,8 @@ private fun LightAndSizeTabPanel(viewModel: StudioViewModel) {
                 onClick = {
                     viewModel.updateMetadata { it.copy(productScale = (it.productScale - 0.1f).coerceAtLeast(0.5f)) }
                 },
-                modifier = Modifier.weight(1f).height(48.dp),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             ) {
                 Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(stringResource(R.string.editor_btn_smaller), fontSize = 12.sp, maxLines = 1)
@@ -373,7 +403,8 @@ private fun LightAndSizeTabPanel(viewModel: StudioViewModel) {
                 onClick = {
                     viewModel.updateMetadata { it.copy(productScale = 1.0f, offsetXRatio = 0f, offsetYRatio = 0f) }
                 },
-                modifier = Modifier.weight(1f).height(48.dp),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             ) {
                 Icon(Icons.Default.CenterFocusStrong, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(stringResource(R.string.editor_btn_center), fontSize = 12.sp, maxLines = 1)
@@ -382,7 +413,8 @@ private fun LightAndSizeTabPanel(viewModel: StudioViewModel) {
                 onClick = {
                     viewModel.updateMetadata { it.copy(productScale = (it.productScale + 0.1f).coerceAtMost(1.8f)) }
                 },
-                modifier = Modifier.weight(1f).height(48.dp),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(stringResource(R.string.editor_btn_larger), fontSize = 12.sp, maxLines = 1)
@@ -472,6 +504,7 @@ private fun CompactActionBar(
     onSave: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val studioColors = LocalStudioColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -481,13 +514,13 @@ private fun CompactActionBar(
         OutlinedButton(
             onClick = onSave,
             enabled = !isProcessing,
-            modifier = Modifier.weight(1f).height(52.dp),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
         ) {
             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(
                 text = stringResource(R.string.editor_btn_save),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
@@ -495,17 +528,17 @@ private fun CompactActionBar(
         Button(
             onClick = onShare,
             enabled = !isProcessing,
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF258A4E),
-                contentColor = Color.White,
+                containerColor = studioColors.actionGreen,
+                contentColor = studioColors.onActionGreen,
             ),
-            modifier = Modifier.weight(1.3f).height(52.dp),
+            modifier = Modifier.weight(1.3f).heightIn(min = 52.dp),
         ) {
             Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(
                 text = stringResource(R.string.editor_btn_share),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
