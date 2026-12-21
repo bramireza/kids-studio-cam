@@ -8,7 +8,6 @@ import android.graphics.Typeface
 import com.tiendakids.studiocam.domain.layout.CompositionLayout
 import com.tiendakids.studiocam.domain.model.PhotoMetadata
 import com.tiendakids.studiocam.domain.model.PresetDefinition
-import com.tiendakids.studiocam.domain.model.PresetId
 import com.tiendakids.studiocam.domain.model.PriceDisplayModel
 import com.tiendakids.studiocam.domain.model.PriceFormatter
 import com.tiendakids.studiocam.domain.model.StoreConfig
@@ -54,15 +53,15 @@ internal object OverlayPainter {
         val w = canvas.width.toFloat()
         val frame = ctx.layout.frameRect
         val isCentered = ctx.preset.centeredHeader
-        val insetX = if (ctx.preset.id == PresetId.VICHY_PASTEL) w * 0.08f else w * 0.045f
-        val insetTop = if (ctx.preset.id == PresetId.VICHY_PASTEL) w * 0.115f else w * 0.074f
+        val insetX = if (ctx.preset.hasEmbeddedCardFrame) w * 0.085f else w * 0.048f
+        val insetTop = if (ctx.preset.hasEmbeddedCardFrame) w * 0.115f else w * 0.076f
 
         val logo = ctx.logoBitmap
         if (logo != null) {
             val targetH = w * 0.085f
             val targetW = targetH * (logo.width.toFloat() / logo.height.toFloat().coerceAtLeast(1f))
             val left = if (isCentered) (w - targetW) / 2f else frame.left + insetX
-            val top = frame.top + w * 0.045f
+            val top = frame.top + if (ctx.preset.hasEmbeddedCardFrame) w * 0.068f else w * 0.042f
             canvas.drawBitmap(logo, null, RectF(left, top, left + targetW, top + targetH), null)
             return
         }
@@ -107,11 +106,11 @@ internal object OverlayPainter {
         val pillH = w * 0.054f
         val pillW = textPaint.measureText(badgeText) + w * 0.062f
 
-        val rightMargin = if (ctx.preset.id == PresetId.VICHY_PASTEL) w * 0.08f else w * 0.04f
+        val rightMargin = if (ctx.preset.hasEmbeddedCardFrame) w * 0.085f else w * 0.042f
         val centerX = if (ctx.preset.centeredHeader) w * 0.5f else frame.right - pillW * 0.5f - rightMargin
         val topY = when {
             ctx.preset.centeredHeader -> frame.top + w * 0.098f
-            ctx.preset.id == PresetId.VICHY_PASTEL -> frame.top + w * 0.085f
+            ctx.preset.hasEmbeddedCardFrame -> frame.top + w * 0.085f
             else -> frame.top + w * 0.045f
         }
         val pillRect = RectF(centerX - pillW / 2f, topY, centerX + pillW / 2f, topY + pillH)
@@ -119,13 +118,6 @@ internal object OverlayPainter {
             color = ctx.preset.palette.badgeBackground.toInt()
         }
         canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, fillPaint)
-
-        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = ctx.preset.palette.frameColor.toInt()
-            strokeWidth = w * 0.0022f
-        }
-        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, border)
 
         val textBaseline = pillRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
         canvas.drawText(badgeText, pillRect.centerX(), textBaseline, textPaint)
@@ -136,43 +128,7 @@ internal object OverlayPainter {
             regularRaw = ctx.metadata.regularPrice,
             offerRaw = ctx.metadata.offerPrice,
         )
-        if (ctx.preset.id == PresetId.ESTUDIO_CALIDO && priceModel.strikethroughPrice == null) {
-            drawCatalogFooterBar(canvas, ctx, priceModel)
-            return
-        }
         drawPillFooter(canvas, ctx, priceModel)
-    }
-
-    private fun drawCatalogFooterBar(
-        canvas: Canvas,
-        ctx: OverlayContext,
-        priceModel: PriceDisplayModel,
-    ) {
-        val w = canvas.width.toFloat()
-        val frame = ctx.layout.frameRect
-        val barTop = frame.bottom - w * 0.095f
-        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ctx.preset.palette.frameColor.toInt()
-            strokeWidth = w * 0.0025f
-        }
-        canvas.drawLine(frame.left, barTop, frame.right, barTop, dividerPaint)
-
-        val parts = listOfNotNull(
-            ctx.metadata.productTitle.trim().takeIf { it.isNotEmpty() },
-            ctx.metadata.sizeRange.trim().takeIf { it.isNotEmpty() },
-            priceModel.mainPrice,
-        )
-        if (parts.isEmpty()) return
-
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ctx.preset.palette.textPrimary.toInt()
-            textSize = w * 0.028f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        val centerY = (barTop + frame.bottom) / 2f
-        val baseline = centerY - (textPaint.descent() + textPaint.ascent()) / 2f
-        canvas.drawText(parts.joinToString("   |   "), w * 0.5f, baseline, textPaint)
     }
 
     private fun drawPillFooter(
@@ -185,7 +141,7 @@ internal object OverlayPainter {
         if (sizeText.isEmpty() && mainPrice == null) return
 
         val w = canvas.width.toFloat()
-        val bottomLift = if (ctx.preset.id == PresetId.VICHY_PASTEL) w * 0.088f else w * 0.036f
+        val bottomLift = if (ctx.preset.hasEmbeddedCardFrame) w * 0.090f else w * 0.040f
         val y = ctx.layout.frameRect.bottom - bottomLift
         val pillH = w * 0.072f
         val priceBg = if (priceModel.isOffer) {
@@ -199,9 +155,8 @@ internal object OverlayPainter {
             ctx.preset.palette.priceText.toInt()
         }
 
-        // Case 1: Strikethrough original price + offer price
         if (priceModel.strikethroughPrice != null && mainPrice != null) {
-            val sizeCenterX = if (sizeText.isNotEmpty()) w * 0.27f else w * 0.5f
+            val sizeCenterX = if (sizeText.isNotEmpty()) w * 0.28f else w * 0.5f
             val priceCenterX = if (sizeText.isNotEmpty()) w * 0.67f else w * 0.5f
             if (sizeText.isNotEmpty()) {
                 drawSinglePill(
@@ -234,7 +189,6 @@ internal object OverlayPainter {
             return
         }
 
-        // Case 2: Single price + sizes
         if (sizeText.isNotEmpty() && mainPrice != null) {
             if (ctx.preset.centeredHeader) {
                 drawSinglePill(
@@ -247,7 +201,7 @@ internal object OverlayPainter {
                         bgColor = priceBg,
                         textColor = priceFg,
                         textSize = w * 0.030f,
-                        cornerRadius = w * 0.016f,
+                        cornerRadius = pillH / 2f,
                     ),
                 )
                 return
@@ -259,7 +213,7 @@ internal object OverlayPainter {
                     centerX = w * 0.34f,
                     centerY = y,
                     height = pillH,
-                    bgColor = 0xFFFFFFFF.toInt(),
+                    bgColor = 0xF5F4F5F8.toInt(),
                     textColor = ctx.preset.palette.textPrimary.toInt(),
                     textSize = w * 0.030f,
                     cornerRadius = pillH / 2f,
@@ -281,7 +235,6 @@ internal object OverlayPainter {
             return
         }
 
-        // Case 3: Only size OR only price
         drawSinglePill(
             canvas,
             PillDrawSpec(

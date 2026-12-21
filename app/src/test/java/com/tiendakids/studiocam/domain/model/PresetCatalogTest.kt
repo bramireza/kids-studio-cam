@@ -13,6 +13,13 @@ class PresetCatalogTest {
     }
 
     @Test
+    fun `category filters split colorful and boutique presets cleanly`() {
+        assertEquals(8, PresetCatalog.byCategory(PresetCategory.COLORFUL).size)
+        assertEquals(4, PresetCatalog.byCategory(PresetCategory.BOUTIQUE).size)
+        assertEquals(12, PresetCatalog.byCategory(null).size)
+    }
+
+    @Test
     fun `each preset resolves cleanly by id`() {
         PresetId.entries.forEach { id ->
             val preset = PresetCatalog.byId(id)

@@ -2,13 +2,13 @@ package com.tiendakids.studiocam.ui.saved
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,29 +17,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -76,7 +73,6 @@ data class SavedPhotosCallbacks(
     val onOpenAbout: () -> Unit,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SavedPhotosScreen(
     viewModel: StudioViewModel,
@@ -87,59 +83,61 @@ fun SavedPhotosScreen(
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<SavedPhotoProject?>(null) }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-                title = {
-                    Text(
-                        text = stringResource(R.string.saved_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                actions = {
-                    TopBarUpdateAndInfoActions(
-                        callbacks = TopBarUpdateCallbacks(
-                            updateState = updateState,
-                            onInstallUpdate = { release ->
-                                viewModel.downloadAndInstallUpdate(release) { intent ->
-                                    context.startActivity(intent)
-                                }
-                            },
-                            onRetryCheck = { viewModel.checkForUpdates(isStartup = false) },
-                            onOpenAbout = callbacks.onOpenAbout,
-                        ),
-                    )
-                },
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.saved_title),
+                style = MaterialTheme.typography.headlineSmall,
             )
-        },
-    ) { padding ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TopBarUpdateAndInfoActions(
+                    callbacks = TopBarUpdateCallbacks(
+                        updateState = updateState,
+                        onInstallUpdate = { release ->
+                            viewModel.downloadAndInstallUpdate(release) { intent ->
+                                context.startActivity(intent)
+                            }
+                        },
+                        onRetryCheck = { viewModel.checkForUpdates(isStartup = false) },
+                        onOpenAbout = callbacks.onOpenAbout,
+                    ),
+                )
+            }
+        }
+
         if (projects.isEmpty()) {
             EmptySavedState(
                 onGoToStyles = callbacks.onGoToStyles,
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize(),
             )
-            return@Scaffold
-        }
-
-        val columns = integerResource(R.integer.preset_grid_columns)
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            items(projects, key = { it.id }) { project ->
-                SavedProjectCard(
-                    project = project,
-                    onShare = { context.startActivity(viewModel.buildShareIntentForProject(project)) },
-                    onEdit = { viewModel.openSavedProjectForEdit(project, onLoaded = callbacks.onOpenEditor) },
-                    onDelete = { pendingDelete = project },
-                )
+        } else {
+            val columns = integerResource(R.integer.preset_grid_columns)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 110.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(projects, key = { it.id }) { project ->
+                    SavedProjectCard(
+                        project = project,
+                        onShare = { context.startActivity(viewModel.buildShareIntentForProject(project)) },
+                        onEdit = { viewModel.openSavedProjectForEdit(project, onLoaded = callbacks.onOpenEditor) },
+                        onDelete = { pendingDelete = project },
+                    )
+                }
             }
         }
     }
@@ -148,7 +146,7 @@ fun SavedPhotosScreen(
     if (toDelete != null) {
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.saved_delete_confirm_title)) },
+            title = { Text(stringResource(R.string.saved_delete_confirm_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.saved_delete_confirm_body)) },
             confirmButton = {
                 TextButton(
@@ -195,9 +193,9 @@ private fun SavedProjectCard(
     ).joinToString(" • ")
 
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, studioColors.hairlineBorder),
+        shadowElevation = 4.dp,
     ) {
         Column {
             Box(
@@ -220,15 +218,15 @@ private fun SavedProjectCard(
                     onClick = onDelete,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .background(Color(0xB326211D), RoundedCornerShape(12.dp))
-                        .size(48.dp),
+                        .padding(8.dp)
+                        .background(Color(0xB314151D), CircleShape)
+                        .size(40.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Delete,
+                        imageVector = Icons.Rounded.Delete,
                         contentDescription = stringResource(R.string.saved_btn_delete),
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -255,34 +253,38 @@ private fun SavedProjectCard(
 
                 Button(
                     onClick = onShare,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = studioColors.actionGreen,
-                        contentColor = studioColors.onActionGreen,
+                        containerColor = studioColors.whatsappGreen,
+                        contentColor = studioColors.onWhatsappGreen,
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(
                         text = stringResource(R.string.saved_btn_share),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 6.dp),
+                        modifier = Modifier.padding(start = 5.dp),
                     )
                 }
 
-                OutlinedButton(
+                Button(
                     onClick = onEdit,
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = studioColors.softInputFill,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(
                         text = stringResource(R.string.saved_btn_edit),
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(start = 6.dp),
+                        modifier = Modifier.padding(start = 5.dp),
                     )
                 }
             }
@@ -297,17 +299,26 @@ private fun EmptySavedState(
 ) {
     val studioColors = LocalStudioColors.current
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier.padding(horizontal = 32.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = Icons.Default.PhotoLibrary,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
-        )
-        Spacer(modifier = Modifier.height(14.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = CircleShape,
+            shadowElevation = 4.dp,
+            modifier = Modifier.size(80.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.PhotoLibrary,
+                    contentDescription = null,
+                    tint = studioColors.accentCoral,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = stringResource(R.string.saved_empty_title),
             style = MaterialTheme.typography.titleLarge,
@@ -320,13 +331,13 @@ private fun EmptySavedState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(22.dp))
         Button(
             onClick = onGoToStyles,
-            shape = MaterialTheme.shapes.medium,
+            shape = RoundedCornerShape(26.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = studioColors.actionGreen,
-                contentColor = studioColors.onActionGreen,
+                containerColor = studioColors.accentCoral,
+                contentColor = Color.White,
             ),
             modifier = Modifier.heightIn(min = 52.dp),
         ) {

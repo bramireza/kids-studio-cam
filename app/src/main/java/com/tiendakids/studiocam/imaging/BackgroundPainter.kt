@@ -47,10 +47,10 @@ internal object BackgroundPainter {
     }
 
     fun drawFrame(canvas: Canvas, request: FrameDrawRequest) {
-        if (request.preset.id == PresetId.VICHY_PASTEL) return
+        val preset = request.preset
+        if (preset.hasEmbeddedCardFrame) return
 
         val frameRect = request.frameRect
-        val preset = request.preset
         val rect = RectF(frameRect.left, frameRect.top, frameRect.right, frameRect.bottom)
         val radius = minOf(canvas.width, canvas.height) * preset.frameCornerRadiusRatio
 

@@ -4,41 +4,40 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,6 +45,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tiendakids.studiocam.BuildConfig
 import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.domain.model.AspectRatioFormat
@@ -64,7 +64,6 @@ data class SettingsCallbacks(
     val onOpenAbout: () -> Unit,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StoreSettingsScreen(
     viewModel: StudioViewModel,
@@ -73,6 +72,7 @@ fun StoreSettingsScreen(
     val savedConfig by viewModel.storeConfig.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val context = LocalContext.current
+    val studioColors = LocalStudioColors.current
 
     var draft by remember(savedConfig) { mutableStateOf(savedConfig) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -90,174 +90,226 @@ fun StoreSettingsScreen(
         draft = draft.copy(logoUri = uri.toString())
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = callbacks.onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.editor_back),
-                        )
-                    }
-                },
-                actions = {
-                    TopBarUpdateAndInfoActions(
-                        callbacks = TopBarUpdateCallbacks(
-                            updateState = updateState,
-                            onInstallUpdate = { release ->
-                                viewModel.downloadAndInstallUpdate(release) { intent ->
-                                    context.startActivity(intent)
-                                }
-                            },
-                            onRetryCheck = { viewModel.checkForUpdates(isStartup = false) },
-                            onOpenAbout = callbacks.onOpenAbout,
-                        ),
-                    )
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    val fieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = studioColors.softInputFill,
+        unfocusedContainerColor = studioColors.softInputFill,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = draft.storeName,
-                onValueChange = { draft = draft.copy(storeName = it) },
-                label = { Text(stringResource(R.string.settings_store_name)) },
-                placeholder = { Text(stringResource(R.string.settings_store_name_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedTextField(
-                value = draft.storeSubtitle,
-                onValueChange = { draft = draft.copy(storeSubtitle = it) },
-                label = { Text(stringResource(R.string.settings_store_subtitle)) },
-                placeholder = { Text(stringResource(R.string.settings_store_subtitle_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedTextField(
-                value = draft.defaultBadge,
-                onValueChange = { draft = draft.copy(defaultBadge = it) },
-                label = { Text(stringResource(R.string.settings_default_badge)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = { logoPicker.launch(arrayOf("image/*")) },
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        stringResource(
-                            if (draft.logoUri == null) R.string.settings_logo_add else R.string.settings_logo_change,
-                        ),
-                    )
-                }
-                if (draft.logoUri != null) {
-                    OutlinedButton(
-                        onClick = { draft = draft.copy(logoUri = null) },
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(R.string.settings_logo_remove))
-                    }
-                }
-            }
-
             Text(
-                text = stringResource(R.string.settings_default_style),
-                style = MaterialTheme.typography.titleSmall,
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.headlineSmall,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PresetCatalog.all().forEach { preset ->
-                    FilterChip(
-                        selected = draft.defaultPreset == preset.id,
-                        onClick = { draft = draft.copy(defaultPreset = preset.id) },
-                        label = { Text(preset.displayName) },
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.settings_default_format),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AspectRatioFormat.entries.forEach { format ->
-                    FilterChip(
-                        selected = draft.defaultFormat == format,
-                        onClick = { draft = draft.copy(defaultFormat = format) },
-                        label = { Text(format.label) },
-                    )
-                }
-            }
-
-            if (errorText != null) {
-                Text(
-                    text = errorText.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TopBarUpdateAndInfoActions(
+                    callbacks = TopBarUpdateCallbacks(
+                        updateState = updateState,
+                        onInstallUpdate = { release ->
+                            viewModel.downloadAndInstallUpdate(release) { intent ->
+                                context.startActivity(intent)
+                            }
+                        },
+                        onRetryCheck = { viewModel.checkForUpdates(isStartup = false) },
+                        onOpenAbout = callbacks.onOpenAbout,
+                    ),
                 )
             }
+        }
 
-            Button(
-                onClick = {
-                    viewModel.saveStoreConfig(draft) { result ->
-                        when (result) {
-                            ValidationResult.Valid -> {
-                                errorText = null
-                                callbacks.onBack()
-                            }
-                            is ValidationResult.Invalid -> {
-                                errorText = formatValidationErrors(context, result.errors)
-                            }
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextField(
+                    value = draft.storeName,
+                    onValueChange = { draft = draft.copy(storeName = it) },
+                    label = { Text(stringResource(R.string.settings_store_name)) },
+                    placeholder = { Text(stringResource(R.string.settings_store_name_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                TextField(
+                    value = draft.storeSubtitle,
+                    onValueChange = { draft = draft.copy(storeSubtitle = it) },
+                    label = { Text(stringResource(R.string.settings_store_subtitle)) },
+                    placeholder = { Text(stringResource(R.string.settings_store_subtitle_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                TextField(
+                    value = draft.defaultBadge,
+                    onValueChange = { draft = draft.copy(defaultBadge = it) },
+                    label = { Text(stringResource(R.string.settings_default_badge)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { logoPicker.launch(arrayOf("image/*")) },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = studioColors.softInputFill,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (draft.logoUri == null) R.string.settings_logo_add else R.string.settings_logo_change,
+                            ),
+                        )
+                    }
+                    if (draft.logoUri != null) {
+                        Button(
+                            onClick = { draft = draft.copy(logoUri = null) },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.settings_logo_remove))
                         }
                     }
-                },
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-            ) {
-                Text(stringResource(R.string.settings_save), style = MaterialTheme.typography.labelLarge)
-            }
+                }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-            AppUpdateCard(
-                updateState = updateState,
-                onCheck = { viewModel.checkForUpdates(isStartup = false) },
-                onInstall = { release ->
-                    viewModel.downloadAndInstallUpdate(release) { installIntent ->
-                        context.startActivity(installIntent)
+                Text(
+                    text = stringResource(R.string.settings_default_style),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PresetCatalog.all().forEach { preset ->
+                        SettingsPill(
+                            label = preset.displayName,
+                            selected = draft.defaultPreset == preset.id,
+                            onClick = { draft = draft.copy(defaultPreset = preset.id) },
+                        )
                     }
-                },
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_default_format),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AspectRatioFormat.entries.forEach { format ->
+                        SettingsPill(
+                            label = format.label,
+                            selected = draft.defaultFormat == format,
+                            onClick = { draft = draft.copy(defaultFormat = format) },
+                        )
+                    }
+                }
+
+                if (errorText != null) {
+                    Text(
+                        text = errorText.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        viewModel.saveStoreConfig(draft) { result ->
+                            when (result) {
+                                ValidationResult.Valid -> {
+                                    errorText = null
+                                    callbacks.onBack()
+                                }
+                                is ValidationResult.Invalid -> {
+                                    errorText = formatValidationErrors(context, result.errors)
+                                }
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = studioColors.accentCoral,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                ) {
+                    Text(stringResource(R.string.settings_save), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+
+        AppUpdateCard(
+            updateState = updateState,
+            onCheck = { viewModel.checkForUpdates(isStartup = false) },
+            onInstall = { release ->
+                viewModel.downloadAndInstallUpdate(release) { installIntent ->
+                    context.startActivity(installIntent)
+                }
+            },
+        )
+
+        Spacer(modifier = Modifier.height(110.dp))
+    }
+}
+
+@Composable
+private fun SettingsPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val studioColors = LocalStudioColors.current
+    Surface(
+        color = if (selected) studioColors.actionPrimary else studioColors.softInputFill,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text(
+                text = label,
+                color = if (selected) studioColors.onActionPrimary else MaterialTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
             )
         }
     }
@@ -271,13 +323,13 @@ private fun AppUpdateCard(
 ) {
     val studioColors = LocalStudioColors.current
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, studioColors.hairlineBorder),
+        shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -290,12 +342,16 @@ private fun AppUpdateCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             when (updateState) {
-                UpdateUiState.Idle -> OutlinedButton(
+                UpdateUiState.Idle -> Button(
                     onClick = onCheck,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = studioColors.softInputFill,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text(stringResource(R.string.update_btn_check))
+                    Text(stringResource(R.string.update_btn_check), fontWeight = FontWeight.Bold)
                 }
                 UpdateUiState.Checking -> Text(
                     text = stringResource(R.string.update_checking),
@@ -304,11 +360,16 @@ private fun AppUpdateCard(
                 UpdateUiState.UpToDate -> {
                     Text(
                         text = stringResource(R.string.update_up_to_date),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = studioColors.whatsappGreen,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    OutlinedButton(
+                    Button(
                         onClick = onCheck,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = studioColors.softInputFill,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(stringResource(R.string.update_btn_check))
@@ -321,7 +382,11 @@ private fun AppUpdateCard(
                     )
                     Button(
                         onClick = { onInstall(updateState.release) },
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = studioColors.accentCoral,
+                            contentColor = Color.White,
+                        ),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) {
                         Text(stringResource(R.string.update_btn_install), style = MaterialTheme.typography.labelLarge)
@@ -337,9 +402,13 @@ private fun AppUpdateCard(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    OutlinedButton(
+                    Button(
                         onClick = onCheck,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = studioColors.softInputFill,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(stringResource(R.string.update_btn_retry))
