@@ -13,8 +13,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +43,6 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -91,6 +93,10 @@ import com.tiendakids.studiocam.domain.model.PresetDefinition
 import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 import com.tiendakids.studiocam.imaging.BackgroundPainter
 import com.tiendakids.studiocam.ui.StudioViewModel
+import com.tiendakids.studiocam.ui.components.LargeFontPolicy
+import com.tiendakids.studiocam.ui.components.SeniorActionDialog
+import com.tiendakids.studiocam.ui.components.SeniorActionTone
+import com.tiendakids.studiocam.ui.components.SeniorDialogAction
 import com.tiendakids.studiocam.ui.theme.LocalStudioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -161,6 +167,7 @@ fun EditorScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -200,6 +207,9 @@ fun EditorScreen(
                 Surface(
                     color = if (state.isDirty) Color(0xFFFFF0D9) else Color(0xFFDDF5E6),
                     shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(horizontal = 8.dp),
                 ) {
                     Text(
                         text = stringResource(
@@ -208,6 +218,8 @@ fun EditorScreen(
                         color = if (state.isDirty) Color(0xFF9A4D00) else Color(0xFF146B34),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     )
                 }
@@ -237,6 +249,7 @@ fun EditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .heightIn(min = 140.dp)
                     .padding(horizontal = 18.dp, vertical = 6.dp),
             )
 
@@ -268,6 +281,8 @@ fun EditorScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         when (selectedTab) {
@@ -292,52 +307,33 @@ fun EditorScreen(
     }
 
     if (showUnsavedDialog) {
-        AlertDialog(
-            onDismissRequest = { showUnsavedDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.editor_unsaved_title),
-                    fontWeight = FontWeight.Bold,
-                )
-            },
-            text = { Text(stringResource(R.string.editor_unsaved_body), fontSize = 15.sp) },
-            confirmButton = {
-                Button(
+        SeniorActionDialog(
+            title = stringResource(R.string.editor_unsaved_title),
+            body = stringResource(R.string.editor_unsaved_body),
+            onDismiss = { showUnsavedDialog = false },
+            actions = listOf(
+                SeniorDialogAction(
+                    label = stringResource(R.string.editor_unsaved_save_exit),
+                    tone = SeniorActionTone.PRIMARY_GREEN,
                     onClick = {
                         showUnsavedDialog = false
                         viewModel.saveAndExit { callbacks.onBack() }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = studioColors.whatsappGreen,
-                        contentColor = Color.White,
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(stringResource(R.string.editor_unsaved_save_exit), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(
-                        onClick = {
-                            showUnsavedDialog = false
-                            callbacks.onBack()
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_unsaved_discard),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    TextButton(
-                        onClick = { showUnsavedDialog = false },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(R.string.editor_unsaved_stay))
-                    }
-                }
-            },
+                ),
+                SeniorDialogAction(
+                    label = stringResource(R.string.editor_unsaved_stay),
+                    tone = SeniorActionTone.NEUTRAL,
+                    onClick = { showUnsavedDialog = false },
+                ),
+                SeniorDialogAction(
+                    label = stringResource(R.string.editor_unsaved_discard),
+                    tone = SeniorActionTone.DESTRUCTIVE,
+                    onClick = {
+                        showUnsavedDialog = false
+                        callbacks.onBack()
+                    },
+                ),
+            ),
         )
     }
 }
@@ -427,12 +423,14 @@ private fun SavedPhotoConfirmationScreen(
                 containerColor = studioColors.whatsappGreen,
                 contentColor = Color.White,
             ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             Icon(Icons.Rounded.Share, contentDescription = null)
             Text(
                 text = stringResource(R.string.saved_sheet_whatsapp),
                 style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -444,12 +442,14 @@ private fun SavedPhotoConfirmationScreen(
                 containerColor = studioColors.accentCoral,
                 contentColor = Color.White,
             ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
         ) {
             Icon(Icons.Rounded.CameraAlt, contentDescription = null)
             Text(
                 text = stringResource(R.string.saved_sheet_another),
                 style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -461,12 +461,14 @@ private fun SavedPhotoConfirmationScreen(
                 containerColor = studioColors.softInputFill,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
             Text(
                 text = stringResource(R.string.saved_sheet_library),
                 style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -704,17 +706,23 @@ private fun LightAndSizeTabPanel(viewModel: StudioViewModel) {
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = action),
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
                     ) {
-                        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -763,8 +771,15 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
             TextField(
                 value = meta.regularPrice,
                 onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(regularPrice = value) } },
-                label = { Text(stringResource(R.string.editor_field_regular_price), fontSize = 12.sp) },
-                placeholder = { Text(stringResource(R.string.editor_field_regular_hint)) },
+                label = {
+                    Text(
+                        text = stringResource(R.string.editor_field_regular_price),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                placeholder = { Text(stringResource(R.string.editor_field_regular_hint), maxLines = 1) },
                 prefix = { Text("S/ ", fontWeight = FontWeight.Bold) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -775,8 +790,15 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
             TextField(
                 value = meta.offerPrice,
                 onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(offerPrice = value) } },
-                label = { Text(stringResource(R.string.editor_field_offer_price), fontSize = 12.sp) },
-                placeholder = { Text(stringResource(R.string.editor_field_offer_hint)) },
+                label = {
+                    Text(
+                        text = stringResource(R.string.editor_field_offer_price),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                placeholder = { Text(stringResource(R.string.editor_field_offer_hint), maxLines = 1) },
                 prefix = { Text("S/ ", fontWeight = FontWeight.Bold) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -793,16 +815,31 @@ private fun SizesAndPriceTabPanel(viewModel: StudioViewModel) {
             TextField(
                 value = meta.sizeRange,
                 onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(sizeRange = value) } },
-                label = { Text(stringResource(R.string.editor_field_sizes), fontSize = 12.sp) },
+                label = {
+                    Text(
+                        text = stringResource(R.string.editor_field_sizes),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors,
                 modifier = Modifier.weight(1f),
             )
             TextField(
-                value = meta.badgeText,
-                onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(badgeText = value) } },
-                label = { Text(stringResource(R.string.editor_field_badge), fontSize = 12.sp) },
+                value = meta.productTitle,
+                onValueChange = { value -> viewModel.updateMetadata(debounce = true) { it.copy(productTitle = value) } },
+                label = {
+                    Text(
+                        text = stringResource(R.string.editor_field_product_name),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                placeholder = { Text(stringResource(R.string.editor_field_product_hint), maxLines = 1) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors,
@@ -845,6 +882,7 @@ private fun CompactActionBar(
     onShare: () -> Unit,
 ) {
     val studioColors = LocalStudioColors.current
+    val showIcons = LargeFontPolicy.shouldShowCompactButtonIcon(LocalConfiguration.current.fontScale)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -859,14 +897,19 @@ private fun CompactActionBar(
                 containerColor = studioColors.accentCoral,
                 contentColor = Color.White,
             ),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
         ) {
-            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+            if (showIcons) {
+                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
             Text(
                 text = stringResource(R.string.editor_btn_save),
-                style = MaterialTheme.typography.labelLarge,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                modifier = Modifier.padding(start = 6.dp),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = if (showIcons) 6.dp else 0.dp),
             )
         }
 
@@ -878,14 +921,19 @@ private fun CompactActionBar(
                 containerColor = studioColors.whatsappGreen,
                 contentColor = studioColors.onWhatsappGreen,
             ),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
             modifier = Modifier.weight(1.25f).heightIn(min = 52.dp),
         ) {
-            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+            if (showIcons) {
+                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
             Text(
                 text = stringResource(R.string.editor_btn_share),
-                style = MaterialTheme.typography.labelLarge,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                modifier = Modifier.padding(start = 6.dp),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = if (showIcons) 6.dp else 0.dp),
             )
         }
     }

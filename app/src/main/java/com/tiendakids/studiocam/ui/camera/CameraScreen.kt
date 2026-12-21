@@ -276,7 +276,9 @@ private fun CameraCaptureContent(
                 Surface(
                     color = Color(0xE614151D),
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
@@ -340,6 +342,9 @@ private fun CameraCaptureContent(
                 Surface(
                     color = Color(0xE6FFFFFF),
                     shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(horizontal = 8.dp),
                 ) {
                     Text(
                         text = callbacks.activePresetName,
@@ -396,11 +401,12 @@ private fun CameraCaptureContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CameraDeckAction(
-                    CameraActionButtonModel(
+                    model = CameraActionButtonModel(
                         icon = Icons.Rounded.PhotoLibrary,
                         label = stringResource(R.string.camera_btn_gallery),
                         onClick = onPickFromGallery,
                     ),
+                    modifier = Modifier.weight(1f),
                 )
 
                 // Modern double-ring camera shutter button
@@ -447,7 +453,7 @@ private fun CameraCaptureContent(
                 }
 
                 CameraDeckAction(
-                    CameraActionButtonModel(
+                    model = CameraActionButtonModel(
                         icon = if (torchEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
                         label = stringResource(
                             if (torchEnabled) R.string.camera_btn_flash_on else R.string.camera_btn_flash_off,
@@ -459,6 +465,7 @@ private fun CameraCaptureContent(
                             boundCamera?.cameraControl?.enableTorch(next)
                         },
                     ),
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -502,14 +509,17 @@ private fun CornerBracketsViewfinder(focusPoint: Offset?) {
 }
 
 @Composable
-private fun CameraDeckAction(model: CameraActionButtonModel) {
+private fun CameraDeckAction(
+    model: CameraActionButtonModel,
+    modifier: Modifier = Modifier,
+) {
     val studioColors = LocalStudioColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = model.onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
     ) {
         Surface(
             color = if (model.active) studioColors.accentCoral else studioColors.softInputFill,
@@ -532,6 +542,7 @@ private fun CameraDeckAction(model: CameraActionButtonModel) {
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

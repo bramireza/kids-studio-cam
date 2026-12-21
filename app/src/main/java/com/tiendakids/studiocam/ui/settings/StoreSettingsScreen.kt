@@ -44,6 +44,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tiendakids.studiocam.BuildConfig
@@ -116,6 +118,9 @@ fun StoreSettingsScreen(
             Text(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TopBarUpdateAndInfoActions(
@@ -175,7 +180,10 @@ fun StoreSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Button(
                         onClick = { logoPicker.launch(arrayOf("image/*")) },
                         shape = RoundedCornerShape(20.dp),
@@ -183,12 +191,13 @@ fun StoreSettingsScreen(
                             containerColor = studioColors.softInputFill,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                     ) {
                         Text(
-                            stringResource(
+                            text = stringResource(
                                 if (draft.logoUri == null) R.string.settings_logo_add else R.string.settings_logo_change,
                             ),
+                            textAlign = TextAlign.Center,
                         )
                     }
                     if (draft.logoUri != null) {
@@ -199,9 +208,12 @@ fun StoreSettingsScreen(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                         ) {
-                            Text(stringResource(R.string.settings_logo_remove))
+                            Text(
+                                text = stringResource(R.string.settings_logo_remove),
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }
@@ -349,9 +361,13 @@ private fun AppUpdateCard(
                         containerColor = studioColors.softInputFill,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 ) {
-                    Text(stringResource(R.string.update_btn_check), fontWeight = FontWeight.Bold)
+                    Text(
+                        text = stringResource(R.string.update_btn_check),
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
                 }
                 UpdateUiState.Checking -> Text(
                     text = stringResource(R.string.update_checking),
@@ -370,9 +386,12 @@ private fun AppUpdateCard(
                             containerColor = studioColors.softInputFill,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                     ) {
-                        Text(stringResource(R.string.update_btn_check))
+                        Text(
+                            text = stringResource(R.string.update_btn_check),
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
                 is UpdateUiState.Available -> {
@@ -389,7 +408,11 @@ private fun AppUpdateCard(
                         ),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) {
-                        Text(stringResource(R.string.update_btn_install), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = stringResource(R.string.update_btn_install),
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
                 is UpdateUiState.Downloading -> Text(
@@ -409,9 +432,12 @@ private fun AppUpdateCard(
                             containerColor = studioColors.softInputFill,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                     ) {
-                        Text(stringResource(R.string.update_btn_retry))
+                        Text(
+                            text = stringResource(R.string.update_btn_retry),
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }

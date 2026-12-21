@@ -22,15 +22,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -38,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +69,10 @@ import com.tiendakids.studiocam.domain.model.SavedPhotoProject
 import com.tiendakids.studiocam.ui.StudioViewModel
 import com.tiendakids.studiocam.ui.about.TopBarUpdateAndInfoActions
 import com.tiendakids.studiocam.ui.about.TopBarUpdateCallbacks
+import com.tiendakids.studiocam.ui.components.LargeFontPolicy
+import com.tiendakids.studiocam.ui.components.SeniorActionDialog
+import com.tiendakids.studiocam.ui.components.SeniorActionTone
+import com.tiendakids.studiocam.ui.components.SeniorDialogAction
 import com.tiendakids.studiocam.ui.theme.LocalStudioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -105,6 +110,9 @@ fun SavedPhotosScreen(
             Text(
                 text = stringResource(R.string.saved_title),
                 style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TopBarUpdateAndInfoActions(
@@ -164,29 +172,25 @@ fun SavedPhotosScreen(
 
     val toDelete = pendingDelete
     if (toDelete != null) {
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.saved_delete_confirm_title), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.saved_delete_confirm_body)) },
-            confirmButton = {
-                TextButton(
+        SeniorActionDialog(
+            title = stringResource(R.string.saved_delete_confirm_title),
+            body = stringResource(R.string.saved_delete_confirm_body),
+            onDismiss = { pendingDelete = null },
+            actions = listOf(
+                SeniorDialogAction(
+                    label = stringResource(R.string.saved_delete_confirm_yes),
+                    tone = SeniorActionTone.DESTRUCTIVE,
                     onClick = {
                         viewModel.deleteSavedProject(toDelete.id)
                         pendingDelete = null
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(stringResource(R.string.saved_delete_confirm_yes), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(
+                ),
+                SeniorDialogAction(
+                    label = stringResource(R.string.saved_delete_confirm_no),
+                    tone = SeniorActionTone.NEUTRAL,
                     onClick = { pendingDelete = null },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(stringResource(R.string.saved_delete_confirm_no))
-                }
-            },
+                ),
+            ),
         )
     }
 }
@@ -215,7 +219,9 @@ private fun PhotoLightboxDialog(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -227,6 +233,9 @@ private fun PhotoLightboxDialog(
                     Text(
                         text = PresetCatalog.byId(project.metadata.preset).displayName,
                         style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(
@@ -239,6 +248,7 @@ private fun PhotoLightboxDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 360.dp)
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(20.dp))
                         .background(studioColors.canvasStage),
@@ -262,12 +272,14 @@ private fun PhotoLightboxDialog(
                         containerColor = studioColors.whatsappGreen,
                         contentColor = Color.White,
                     ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) {
                     Icon(Icons.Rounded.Share, contentDescription = null)
                     Text(
                         text = stringResource(R.string.saved_sheet_whatsapp),
                         style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
@@ -279,12 +291,14 @@ private fun PhotoLightboxDialog(
                         containerColor = studioColors.softInputFill,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 ) {
                     Icon(Icons.Rounded.Edit, contentDescription = null)
                     Text(
                         text = stringResource(R.string.saved_btn_edit),
                         style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
@@ -302,6 +316,7 @@ private fun SavedProjectCard(
     onDelete: () -> Unit,
 ) {
     val studioColors = LocalStudioColors.current
+    val showIcons = LargeFontPolicy.shouldShowCompactButtonIcon(LocalConfiguration.current.fontScale)
     val thumb by produceState<Bitmap?>(initialValue = null, key1 = project.renderedPath, key2 = project.createdAtMillis) {
         value = withContext(Dispatchers.IO) {
             val opts = BitmapFactory.Options().apply { inSampleSize = 3 }
@@ -382,15 +397,19 @@ private fun SavedProjectCard(
                         containerColor = studioColors.whatsappGreen,
                         contentColor = studioColors.onWhatsappGreen,
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    if (showIcons) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
                     Text(
                         text = stringResource(R.string.saved_btn_share),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 5.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = if (showIcons) 5.dp else 0.dp),
                     )
                 }
 
@@ -401,14 +420,18 @@ private fun SavedProjectCard(
                         containerColor = studioColors.softInputFill,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    if (showIcons) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
                     Text(
                         text = stringResource(R.string.saved_btn_edit),
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(start = 5.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = if (showIcons) 5.dp else 0.dp),
                     )
                 }
             }

@@ -3,7 +3,7 @@ package com.tiendakids.studiocam.domain.model
 import com.tiendakids.studiocam.domain.imaging.EnhancementMode
 
 data class PhotoMetadata(
-    val productTitle: String = "Conjunto Algodón",
+    val productTitle: String = "",
     val sizeRange: String = "Tallas 2 al 8",
     val regularPrice: String = "",
     val offerPrice: String = "",

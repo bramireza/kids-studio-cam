@@ -38,6 +38,15 @@ class WhatsAppCaptionBuilderTest {
     }
 
     @Test
+    fun `omits garment title line when left empty by default`() {
+        val text = WhatsAppCaptionBuilder.build(
+            ShareCaptionInput("Nube Kids", PhotoMetadata(regularPrice = "39.90")),
+        )
+        assertTrue(!text.contains("Conjunto Algodón"))
+        assertTrue(!text.contains("👕"))
+    }
+
+    @Test
     fun `formats WhatsApp strikethrough and bold for offer prices`() {
         val text = WhatsAppCaptionBuilder.build(
             ShareCaptionInput(

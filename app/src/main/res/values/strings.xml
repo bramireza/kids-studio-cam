@@ -59,10 +59,12 @@
     <string name="editor_btn_center">Centrar</string>
     <string name="editor_btn_larger">Grande</string>
     <string name="editor_field_sizes">Tallas</string>
-    <string name="editor_field_regular_price">Precio (S/)</string>
+    <string name="editor_field_regular_price">Precio</string>
     <string name="editor_field_regular_hint">59.90</string>
-    <string name="editor_field_offer_price">Oferta (S/)</string>
+    <string name="editor_field_offer_price">Oferta</string>
     <string name="editor_field_offer_hint">45.00</string>
+    <string name="editor_field_product_name">Prenda</string>
+    <string name="editor_field_product_hint">Ej: Vestido floral</string>
     <string name="editor_field_badge">Etiqueta</string>
     <string name="editor_no_badge">Sin etiqueta</string>
     <string name="editor_btn_save">Guardar</string>

@@ -92,7 +92,7 @@ class PhotoProjectRepository(private val context: Context) {
             val formatName = json.optString("format", AspectRatioFormat.SQUARE_1_1.name)
             val enhanceName = json.optString("enhancementMode", EnhancementMode.ESTUDIO.name)
             val meta = PhotoMetadata(
-                productTitle = json.optString("productTitle", "Conjunto Algodón"),
+                productTitle = json.optString("productTitle", ""),
                 sizeRange = json.optString("sizeRange", "Tallas 2 al 8"),
                 regularPrice = json.optString("regularPrice", ""),
                 offerPrice = json.optString("offerPrice", ""),
