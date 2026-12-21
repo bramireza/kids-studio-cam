@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#FAF6EE</color>
+    <color name="studio_cream">#FAF6EE</color>
+    <color name="studio_sage">#6B9B9E</color>
+    <color name="studio_coral">#F16D58</color>
+    <color name="studio_ink">#2B2623</color>
+    <color name="studio_dark_bg">#1D1A18</color>
+</resources>

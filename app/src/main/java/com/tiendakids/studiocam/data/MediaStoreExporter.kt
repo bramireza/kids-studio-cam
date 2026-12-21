@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.tiendakids.studiocam.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -74,6 +75,6 @@ class MediaStoreExporter(private val context: Context) {
             }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(sendIntent, "Compartir foto de producto")
+        return Intent.createChooser(sendIntent, context.getString(R.string.share_chooser_title))
     }
 }

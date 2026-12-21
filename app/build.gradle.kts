@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+val signingPropsFile = listOfNotNull(
+    System.getenv("ANDROID_USER_HOME")?.let { file("$it/signing.properties") },
+    rootProject.projectDir.parentFile?.let { file("${it.absolutePath}/android-home/signing.properties") },
+).firstOrNull { it.exists() }
+
+val signingProps = Properties().apply {
+    if (signingPropsFile != null) {
+        signingPropsFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -12,17 +25,33 @@ android {
         applicationId = "com.tiendakids.studiocam"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.0"
+        buildConfigField("String", "UPDATE_BASE_URL", "\"https://tienda-kids-studio.pages.dev\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (signingPropsFile != null && signingProps.containsKey("storeFile")) {
+            create("release") {
+                storeFile = file(signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (signingConfigs.findByName("release") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }
@@ -38,6 +67,11 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    lint {
+        abortOnError = false
     }
 }
 

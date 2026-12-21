@@ -6,9 +6,9 @@ import org.junit.Test
 
 class PresetCatalogTest {
     @Test
-    fun `catalog exposes all four commercial presets`() {
+    fun `catalog exposes all six boutique presets`() {
         val all = PresetCatalog.all()
-        assertEquals(4, all.size)
+        assertEquals(6, all.size)
         assertEquals(PresetId.entries.toSet(), all.map { it.id }.toSet())
     }
 

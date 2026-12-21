@@ -1,5 +1,6 @@
 *.iml
 .gradle/
+.kotlin/
 /local.properties
 /.idea/
 .DS_Store
@@ -9,3 +10,11 @@
 .cxx/
 *.apk
 *.aab
+*.keystore
+*.jks
+*.p12
+signing.properties
+site/public/parts/
+site/public/version.json
+site/public/*.apk
+site/public/*.zip

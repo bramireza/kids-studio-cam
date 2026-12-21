@@ -1,3 +1,81 @@
 <resources>
     <string name="app_name">Tienda Kids Studio</string>
+
+    <!-- Styles Gallery (Home) -->
+    <string name="gallery_title">Estilos para tus fotos</string>
+    <string name="gallery_subtitle">Toca un diseño para elegirlo y sacar la foto con ese fondo.</string>
+    <string name="gallery_cta_camera">Usar \"%1$s\" y Sacar Foto</string>
+    <string name="gallery_cta_pick">Elegir foto de Galería</string>
+    <string name="gallery_store_banner">Tu tienda actual: %1$s — Toca para cambiar nombre</string>
+    <string name="gallery_selected_badge">Elegido</string>
+
+    <!-- Camera screen -->
+    <string name="camera_permission_message">Para sacar fotos de la ropa, primero permite usar la cámara del celular.</string>
+    <string name="camera_permission_button">Permitir Cámara</string>
+    <string name="camera_guide_box">Coloca la prenda aquí adentro</string>
+    <string name="camera_tip_ready">Toca la prenda para enfocar y presiona Sacar Foto</string>
+    <string name="camera_tip_low_light">Poca luz: toca aquí para prender la luz</string>
+    <string name="camera_taking_photo">Tomando foto...</string>
+    <string name="camera_btn_styles">Estilos</string>
+    <string name="camera_btn_gallery">Galería</string>
+    <string name="camera_btn_shutter">Sacar Foto</string>
+    <string name="camera_btn_store">Mi Tienda</string>
+    <string name="camera_btn_flash_on">Luz: Sí</string>
+    <string name="camera_btn_flash_off">Luz: No</string>
+
+    <!-- Editor screen -->
+    <string name="editor_title">Preparar Foto</string>
+    <string name="editor_back">Volver</string>
+    <string name="editor_processing">Recortando prenda y mejorando colores...</string>
+    <string name="editor_enhancing">Aplicando luz de estudio...</string>
+    <string name="editor_saving">Guardando foto en alta calidad...</string>
+    <string name="editor_saved_ok">¡Foto guardada en tu Galería!</string>
+    <string name="editor_step_enhance">1. Luz y color de la prenda</string>
+    <string name="editor_step_style">2. Estilo de fondo y marco</string>
+    <string name="editor_step_adjust">3. Tamaño de la prenda</string>
+    <string name="editor_step_details">4. Talles y precio (opcional)</string>
+    <string name="editor_btn_smaller">Más chica</string>
+    <string name="editor_btn_center">Centrar</string>
+    <string name="editor_btn_larger">Más grande</string>
+    <string name="editor_format_label">Formato de foto</string>
+    <string name="editor_field_sizes">Talles</string>
+    <string name="editor_field_price">Precio</string>
+    <string name="editor_field_price_hint">Ej: $19.900</string>
+    <string name="editor_field_title">Nombre de la prenda</string>
+    <string name="editor_field_badge">Etiqueta</string>
+    <string name="editor_field_badge_hint">Ej: 100% ALGODÓN</string>
+    <string name="editor_no_badge">Sin etiqueta</string>
+    <string name="editor_btn_save">Guardar Foto</string>
+    <string name="editor_btn_share">Enviar por WhatsApp</string>
+    <string name="editor_preview_cd">Vista previa de la foto de producto</string>
+
+    <!-- Store settings screen -->
+    <string name="settings_title">Mi Tienda</string>
+    <string name="settings_store_name">Nombre de tu tienda</string>
+    <string name="settings_store_name_hint">Ej: Nube &amp; Algodón</string>
+    <string name="settings_store_subtitle">Texto secundario (opcional)</string>
+    <string name="settings_store_subtitle_hint">Ej: KIDS o Ropa Infantil</string>
+    <string name="settings_default_badge">Etiqueta favorita (opcional)</string>
+    <string name="settings_logo_add">Elegir logo de la galería</string>
+    <string name="settings_logo_change">Cambiar logo</string>
+    <string name="settings_logo_remove">Quitar logo</string>
+    <string name="settings_default_style">Estilo favorito al sacar foto</string>
+    <string name="settings_default_format">Formato favorito</string>
+    <string name="settings_save">Guardar Cambios</string>
+    <string name="settings_error_blank_name">Escribe el nombre de tu tienda.</string>
+    <string name="settings_error_name_long">El nombre es muy largo (máximo 28 letras).</string>
+    <string name="settings_error_subtitle_long">El texto secundario es muy largo.</string>
+    <string name="settings_error_badge_long">La etiqueta es muy larga.</string>
+
+    <!-- Self update -->
+    <string name="update_section_title">Actualizaciones de la app</string>
+    <string name="update_current_version">Versión instalada: %1$s</string>
+    <string name="update_btn_check">Buscar actualización</string>
+    <string name="update_checking">Buscando nueva versión...</string>
+    <string name="update_up_to_date">Ya tienes la última versión instalada.</string>
+    <string name="update_available">Nueva versión %1$s disponible</string>
+    <string name="update_btn_install">Descargar e instalar ahora</string>
+    <string name="update_downloading">Descargando y verificando seguridad...</string>
+    <string name="update_error">No se pudo verificar actualizaciones. Revisa tu conexión.</string>
+    <string name="share_chooser_title">Enviar foto de producto</string>
 </resources>

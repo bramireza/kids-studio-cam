@@ -1,49 +1,55 @@
 package com.tiendakids.studiocam.ui.camera
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
+import android.media.MediaActionSound
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
-import androidx.camera.extensions.ExtensionMode
-import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,35 +62,43 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.tiendakids.studiocam.domain.level.AccelerometerSample
-import com.tiendakids.studiocam.domain.level.FlatLayLevelEvaluator
-import com.tiendakids.studiocam.domain.level.FlatLayLevelState
-import com.tiendakids.studiocam.domain.level.LevelHint
+import com.tiendakids.studiocam.R
+import kotlinx.coroutines.delay
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 data class CameraScreenCallbacks(
+    val activePresetName: String,
     val onPhotoReady: (Bitmap) -> Unit,
-    val onOpenSettings: () -> Unit,
-)
-
-private data class TopBarUiModel(
-    val hdrActive: Boolean,
-    val levelState: FlatLayLevelState,
-    val onOpenSettings: () -> Unit,
+    val onBackToStyles: () -> Unit,
 )
 
 private data class BottomControlsUiModel(
-    val exposureFraction: Float,
-    val onExposureChange: (Float) -> Unit,
+    val torchEnabled: Boolean,
+    val onToggleTorch: () -> Unit,
     val capturing: Boolean,
+    val onBackToStyles: () -> Unit,
     val onPickFromGallery: () -> Unit,
     val onShutterClick: () -> Unit,
 )
@@ -92,13 +106,23 @@ private data class BottomControlsUiModel(
 private data class CameraBindRequest(
     val previewView: PreviewView,
     val lifecycleOwner: LifecycleOwner,
-    val onBound: (Camera, ImageCapture, Boolean) -> Unit,
+    val analysisExecutor: ExecutorService,
+    val onLumaMeasured: (Float) -> Unit,
+    val onBound: (Camera, ImageCapture) -> Unit,
 )
 
 private data class CapturePhotoRequest(
     val imageCapture: ImageCapture,
+    val workerExecutor: ExecutorService,
     val onCaptured: (Bitmap) -> Unit,
     val onError: () -> Unit,
+)
+
+private data class LabeledCameraAction(
+    val icon: ImageVector,
+    val label: String,
+    val highlighted: Boolean = false,
+    val onClick: () -> Unit,
 )
 
 @Composable
@@ -145,32 +169,83 @@ private fun CameraCaptureContent(
     callbacks: CameraScreenCallbacks,
     onPickFromGallery: () -> Unit,
 ) {
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val levelState = rememberFlatLayLevelState(context)
+    val haptic = LocalHapticFeedback.current
+    val workerExecutor = remember { Executors.newSingleThreadExecutor() }
+    val shutterSound = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            workerExecutor.shutdown()
+            shutterSound.release()
+        }
+    }
+
+    var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
-    var hdrActive by remember { mutableStateOf(false) }
-    var exposureFraction by remember { mutableFloatStateOf(0.5f) }
+    var averageLuma by remember { mutableFloatStateOf(130f) }
+    var torchEnabled by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
+    var flashVisible by remember { mutableStateOf(false) }
+    var focusPoint by remember { mutableStateOf<Offset?>(null) }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    val flashAlpha by animateFloatAsState(
+        targetValue = if (flashVisible) 0.85f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "shutterFlash",
+    )
+
+    LaunchedEffect(flashVisible) {
+        if (flashVisible) {
+            delay(130L)
+            flashVisible = false
+        }
+    }
+
+    LaunchedEffect(focusPoint) {
+        if (focusPoint != null) {
+            delay(900L)
+            focusPoint = null
+        }
+    }
+
+    val isLowLight = averageLuma < 68f && !torchEnabled
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(boundCamera, previewViewRef) {
+                detectTapGestures { offset ->
+                    focusPoint = offset
+                    val preview = previewViewRef ?: return@detectTapGestures
+                    val camera = boundCamera ?: return@detectTapGestures
+                    val meteringPoint = preview.meteringPointFactory.createPoint(offset.x, offset.y)
+                    val action = FocusMeteringAction.Builder(meteringPoint)
+                        .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                        .build()
+                    camera.cameraControl.startFocusAndMetering(action)
+                }
+            },
+    ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 val previewView = PreviewView(ctx).apply {
                     scaleType = PreviewView.ScaleType.FILL_CENTER
                 }
-                bindHighQualityCamera(
+                previewViewRef = previewView
+                bindSmoothCamera(
                     context = ctx,
                     request = CameraBindRequest(
                         previewView = previewView,
                         lifecycleOwner = lifecycleOwner,
-                        onBound = { camera, capture, isHdr ->
+                        analysisExecutor = workerExecutor,
+                        onLumaMeasured = { luma -> averageLuma = luma },
+                        onBound = { camera, capture ->
                             boundCamera = camera
                             imageCapture = capture
-                            hdrActive = isHdr
                         },
                     ),
                 )
@@ -178,33 +253,51 @@ private fun CameraCaptureContent(
             },
         )
 
-        GridAndLevelOverlay(levelState = levelState)
+        SimpleFramingOverlay(focusPoint = focusPoint)
 
-        TopCameraBar(
-            model = TopBarUiModel(
-                hdrActive = hdrActive,
-                levelState = levelState,
-                onOpenSettings = callbacks.onOpenSettings,
-            ),
+        // Instant white shutter flash overlay for unmistakable capture feedback
+        if (flashAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White.copy(alpha = flashAlpha)),
+            )
+        }
+
+        TopCalmHint(
+            presetName = callbacks.activePresetName,
+            isLowLight = isLowLight,
+            capturing = capturing,
+            onTurnOnTorch = {
+                torchEnabled = true
+                boundCamera?.cameraControl?.enableTorch(true)
+            },
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
         BottomCameraControls(
             model = BottomControlsUiModel(
-                exposureFraction = exposureFraction,
-                onExposureChange = { value ->
-                    exposureFraction = value
-                    applyExposure(boundCamera, value)
+                torchEnabled = torchEnabled,
+                onToggleTorch = {
+                    val next = !torchEnabled
+                    torchEnabled = next
+                    boundCamera?.cameraControl?.enableTorch(next)
                 },
                 capturing = capturing,
+                onBackToStyles = callbacks.onBackToStyles,
                 onPickFromGallery = onPickFromGallery,
                 onShutterClick = {
                     val capture = imageCapture ?: return@BottomControlsUiModel
+                    if (capturing) return@BottomControlsUiModel
                     capturing = true
-                    takeMaxQualityPhoto(
-                        context = context,
+                    flashVisible = true
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    runCatching { shutterSound.play(MediaActionSound.SHUTTER_CLICK) }
+
+                    takePhotoOffMainThread(
                         request = CapturePhotoRequest(
                             imageCapture = capture,
+                            workerExecutor = workerExecutor,
                             onCaptured = { bmp ->
                                 capturing = false
                                 callbacks.onPhotoReady(bmp)
@@ -220,70 +313,105 @@ private fun CameraCaptureContent(
 }
 
 @Composable
-private fun TopCameraBar(
-    model: TopBarUiModel,
+private fun TopCalmHint(
+    presetName: String,
+    isLowLight: Boolean,
+    capturing: Boolean,
+    onTurnOnTorch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Surface(
-            color = if (model.levelState.isLevel) Color(0xCC2E7D32) else Color(0x99000000),
-            shape = RoundedCornerShape(20.dp),
+            color = Color(0xB31F1B18),
+            shape = RoundedCornerShape(14.dp),
         ) {
-            val label = when (model.levelState.hint) {
-                LevelHint.LEVEL_LOCKED -> "Nivelado ✓"
-                LevelHint.NOT_POINTING_DOWN -> "Apunta hacia abajo"
-                else -> "Alinea el celular"
-            }
-            val suffix = if (model.hdrActive) " • HDR" else ""
             Text(
-                text = "$label$suffix",
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                text = presetName,
+                color = Color(0xFFFAF6EE),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
 
-        IconButton(
-            onClick = model.onOpenSettings,
-            modifier = Modifier.background(Color(0x99000000), CircleShape),
+        val bgColor = when {
+            capturing -> Color(0xE6258A4E)
+            isLowLight -> Color(0xE6C65102)
+            else -> Color(0xB31F1B18)
+        }
+        val text = when {
+            capturing -> stringResource(R.string.camera_taking_photo)
+            isLowLight -> stringResource(R.string.camera_tip_low_light)
+            else -> stringResource(R.string.camera_tip_ready)
+        }
+
+        Surface(
+            color = bgColor,
+            shape = RoundedCornerShape(18.dp),
+            modifier = if (isLowLight && !capturing) Modifier.clickable(onClick = onTurnOnTorch) else Modifier,
         ) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = "Ajustes de la tienda",
-                tint = Color.White,
+            Text(
+                text = text,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
     }
 }
 
 @Composable
-private fun GridAndLevelOverlay(levelState: FlatLayLevelState) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val gridColor = Color(0x55FFFFFF)
-        val thirdW = size.width / 3f
-        val thirdH = size.height / 3f
-        drawLine(gridColor, Offset(thirdW, 0f), Offset(thirdW, size.height), strokeWidth = 1.5f)
-        drawLine(gridColor, Offset(thirdW * 2, 0f), Offset(thirdW * 2, size.height), strokeWidth = 1.5f)
-        drawLine(gridColor, Offset(0f, thirdH), Offset(size.width, thirdH), strokeWidth = 1.5f)
-        drawLine(gridColor, Offset(0f, thirdH * 2), Offset(size.width, thirdH * 2), strokeWidth = 1.5f)
+private fun SimpleFramingOverlay(focusPoint: Offset?) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val side = minOf(size.width * 0.80f, size.height * 0.50f)
+            val left = (size.width - side) / 2f
+            val top = (size.height - side) / 2f - size.height * 0.04f
 
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val indicatorColor = if (levelState.isLevel) Color(0xFF66BB6A) else Color(0xCCFFFFFF)
-        drawCircle(color = indicatorColor, radius = 26f, center = center, style = Stroke(width = 3f))
+            drawRoundRect(
+                color = Color(0xAAFFFFFF),
+                topLeft = Offset(left, top),
+                size = Size(side, side),
+                cornerRadius = CornerRadius(28f, 28f),
+                style = Stroke(
+                    width = 4f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 16f), 0f),
+                ),
+            )
 
-        val offsetX = (levelState.tiltXDegrees * 3.2f).coerceIn(-60f, 60f)
-        val offsetY = (levelState.tiltYDegrees * 3.2f).coerceIn(-60f, 60f)
-        drawCircle(
-            color = indicatorColor,
-            radius = 10f,
-            center = Offset(center.x + offsetX, center.y + offsetY),
-        )
+            if (focusPoint != null) {
+                drawCircle(
+                    color = Color(0xFFF8CB4E),
+                    radius = 48f,
+                    center = focusPoint,
+                    style = Stroke(width = 4f),
+                )
+            }
+        }
+
+        Surface(
+            color = Color(0x88000000),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(top = 240.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.camera_guide_box),
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 
@@ -292,58 +420,109 @@ private fun BottomCameraControls(
     model: BottomControlsUiModel,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0x99000000))
-            .padding(horizontal = 24.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .background(Color(0xE01E1B18))
+            .padding(horizontal = 12.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(text = "Luz", color = Color.White, style = MaterialTheme.typography.labelMedium)
-            Slider(
-                value = model.exposureFraction,
-                onValueChange = model.onExposureChange,
-                modifier = Modifier.weight(1f),
+        CameraSideButton(
+            LabeledCameraAction(
+                icon = Icons.Default.GridView,
+                label = stringResource(R.string.camera_btn_styles),
+                onClick = model.onBackToStyles,
+            ),
+        )
+
+        CameraSideButton(
+            LabeledCameraAction(
+                icon = Icons.Default.PhotoLibrary,
+                label = stringResource(R.string.camera_btn_gallery),
+                onClick = model.onPickFromGallery,
+            ),
+        )
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF258A4E),
+                border = BorderStroke(4.dp, Color.White),
+                modifier = Modifier
+                    .size(84.dp)
+                    .clickable(enabled = !model.capturing, onClick = model.onShutterClick),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (model.capturing) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 4.dp,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = stringResource(R.string.camera_btn_shutter),
+                            tint = Color.White,
+                            modifier = Modifier.size(40.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = stringResource(
+                    if (model.capturing) R.string.camera_taking_photo else R.string.camera_btn_shutter,
+                ),
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+        CameraSideButton(
+            LabeledCameraAction(
+                icon = if (model.torchEnabled) Icons.Default.FlashOn else Icons.Default.FlashOff,
+                label = stringResource(
+                    if (model.torchEnabled) R.string.camera_btn_flash_on else R.string.camera_btn_flash_off,
+                ),
+                highlighted = model.torchEnabled,
+                onClick = model.onToggleTorch,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun CameraSideButton(action: LabeledCameraAction) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clickable(onClick = action.onClick)
+            .padding(6.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = if (action.highlighted) Color(0xFFF2DEC9) else Color(0x33FFFFFF),
+            modifier = Modifier.size(54.dp),
         ) {
-            IconButton(onClick = model.onPickFromGallery, modifier = Modifier.size(52.dp)) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = "Elegir de galería",
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp),
+                    imageVector = action.icon,
+                    contentDescription = action.label,
+                    tint = if (action.highlighted) Color(0xFF2B2623) else Color.White,
+                    modifier = Modifier.size(26.dp),
                 )
             }
-
-            IconButton(
-                onClick = model.onShutterClick,
-                enabled = !model.capturing,
-                modifier = Modifier
-                    .size(76.dp)
-                    .background(Color.White, CircleShape),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CameraAlt,
-                    contentDescription = "Tomar foto",
-                    tint = Color(0xFF2B2623),
-                    modifier = Modifier.size(36.dp),
-                )
-            }
-
-            Box(modifier = Modifier.size(52.dp))
         }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = action.label,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -355,104 +534,116 @@ private fun PermissionPrompt(onRequest: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Necesitamos permiso de cámara para sacar fotos de tus prendas en máxima calidad.",
-            style = MaterialTheme.typography.bodyLarge,
+            text = stringResource(R.string.camera_permission_message),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
         )
-        Button(onClick = onRequest, modifier = Modifier.padding(top = 16.dp)) {
-            Text("Permitir cámara")
+        Button(
+            onClick = onRequest,
+            modifier = Modifier.padding(top = 20.dp).height(56.dp),
+        ) {
+            Text(stringResource(R.string.camera_permission_button), fontSize = 17.sp)
         }
     }
 }
 
-@Composable
-private fun rememberFlatLayLevelState(context: Context): FlatLayLevelState {
-    var state by remember {
-        mutableStateOf(
-            FlatLayLevelState(0f, 0f, false, LevelHint.NOT_POINTING_DOWN),
-        )
-    }
-
-    DisposableEffect(context) {
-        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                state = FlatLayLevelEvaluator.evaluate(
-                    AccelerometerSample(event.values[0], event.values[1], event.values[2]),
-                )
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        if (sensor != null) {
-            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        }
-        onDispose { manager.unregisterListener(listener) }
-    }
-    return state
-}
-
-private fun bindHighQualityCamera(context: Context, request: CameraBindRequest) {
-    val executor = ContextCompat.getMainExecutor(context)
+private fun bindSmoothCamera(context: android.content.Context, request: CameraBindRequest) {
+    val mainExecutor = ContextCompat.getMainExecutor(context)
     val providerFuture = ProcessCameraProvider.getInstance(context)
     providerFuture.addListener({
         val provider = providerFuture.get()
-        val extensionsFuture = ExtensionsManager.getInstanceAsync(context, provider)
-        extensionsFuture.addListener({
-            val extensions = extensionsFuture.get()
-            val baseSelector = CameraSelector.DEFAULT_BACK_CAMERA
-            val supportsHdr = extensions.isExtensionAvailable(baseSelector, ExtensionMode.HDR)
-            val selector = if (supportsHdr) {
-                extensions.getExtensionEnabledCameraSelector(baseSelector, ExtensionMode.HDR)
-            } else {
-                baseSelector
+        val preview = Preview.Builder().build().apply {
+            surfaceProvider = request.previewView.surfaceProvider
+        }
+        // Zero-shutter-lag balanced capture: crisp quality with instant response (no 2.5s HDR freeze)
+        val capture = ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setJpegQuality(95)
+            .build()
+
+        var lastMeasuredMs = 0L
+        val analysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .apply {
+                setAnalyzer(request.analysisExecutor) { proxy ->
+                    val now = System.currentTimeMillis()
+                    if (now - lastMeasuredMs >= 900L) {
+                        lastMeasuredMs = now
+                        val luma = computeAverageLuma(proxy)
+                        Handler(Looper.getMainLooper()).post { request.onLumaMeasured(luma) }
+                    }
+                    proxy.close()
+                }
             }
 
-            val preview = Preview.Builder().build().apply {
-                surfaceProvider = request.previewView.surfaceProvider
-            }
-            val capture = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-                .setJpegQuality(98)
-                .build()
-
-            provider.unbindAll()
-            val camera = provider.bindToLifecycle(request.lifecycleOwner, selector, preview, capture)
-            request.onBound(camera, capture, supportsHdr)
-        }, executor)
-    }, executor)
+        provider.unbindAll()
+        val camera = provider.bindToLifecycle(
+            request.lifecycleOwner,
+            CameraSelector.DEFAULT_BACK_CAMERA,
+            preview,
+            capture,
+            analysis,
+        )
+        request.onBound(camera, capture)
+    }, mainExecutor)
 }
 
-private fun applyExposure(camera: Camera?, fraction: Float) {
-    val state = camera?.cameraInfo?.exposureState ?: return
-    if (!state.isExposureCompensationSupported) return
-    val range = state.exposureCompensationRange
-    val target = range.lower + ((range.upper - range.lower) * fraction).toInt()
-    camera.cameraControl.setExposureCompensationIndex(target)
+private fun computeAverageLuma(image: ImageProxy): Float {
+    val buffer = image.planes.firstOrNull()?.buffer ?: return 128f
+    val totalBytes = buffer.remaining()
+    if (totalBytes == 0) return 128f
+    val step = (totalBytes / 512).coerceAtLeast(1)
+    var sum = 0L
+    var count = 0
+    var idx = 0
+    while (idx < totalBytes) {
+        sum += buffer.get(idx).toInt() and 0xFF
+        count++
+        idx += step
+    }
+    return if (count == 0) 128f else sum.toFloat() / count.toFloat()
 }
 
-private fun takeMaxQualityPhoto(context: Context, request: CapturePhotoRequest) {
+private fun takePhotoOffMainThread(request: CapturePhotoRequest) {
+    val mainHandler = Handler(Looper.getMainLooper())
     request.imageCapture.takePicture(
-        ContextCompat.getMainExecutor(context),
+        request.workerExecutor,
         object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
-                val bitmap = imageProxyToRotatedBitmap(image)
+                val bitmap = decodeAndRotateBounded(image, maxSidePx = 2048)
                 image.close()
-                if (bitmap != null) request.onCaptured(bitmap) else request.onError()
+                mainHandler.post {
+                    if (bitmap != null) request.onCaptured(bitmap) else request.onError()
+                }
             }
 
             override fun onError(exception: ImageCaptureException) {
-                request.onError()
+                mainHandler.post { request.onError() }
             }
         },
     )
 }
 
-private fun imageProxyToRotatedBitmap(image: ImageProxy): Bitmap? {
+private fun decodeAndRotateBounded(image: ImageProxy, maxSidePx: Int): Bitmap? {
     val buffer = image.planes.firstOrNull()?.buffer ?: return null
     val bytes = ByteArray(buffer.remaining())
     buffer.get(bytes)
-    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSidePx) {
+        sample *= 2
+    }
+
+    val decoded = BitmapFactory.decodeByteArray(
+        bytes,
+        0,
+        bytes.size,
+        BitmapFactory.Options().apply { inSampleSize = sample },
+    ) ?: return null
+
     val rotation = image.imageInfo.rotationDegrees
     if (rotation == 0) return decoded
 

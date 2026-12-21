@@ -40,7 +40,7 @@ internal object OverlayPainter {
     private fun drawHeader(canvas: Canvas, ctx: OverlayContext) {
         val w = canvas.width.toFloat()
         val frame = ctx.layout.frameRect
-        val isCentered = ctx.preset.id == PresetId.LINO_MADERA
+        val isCentered = ctx.preset.centeredHeader
 
         val logo = ctx.logoBitmap
         if (logo != null) {
@@ -53,13 +53,13 @@ internal object OverlayPainter {
         }
 
         val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isCentered) 0xFFFFFFFF.toInt() else ctx.preset.palette.textPrimary.toInt()
-            textSize = w * if (isCentered) 0.042f else 0.030f
+            color = ctx.preset.palette.textPrimary.toInt()
+            textSize = w * if (isCentered) 0.040f else 0.030f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = if (isCentered) Paint.Align.CENTER else Paint.Align.LEFT
         }
         val x = if (isCentered) w * 0.5f else frame.left + w * 0.045f
-        val y = frame.top + w * 0.075f
+        val y = frame.top + w * 0.074f
         val headerText = if (isCentered && ctx.config.storeSubtitle.isNotBlank()) {
             "${ctx.config.storeName} ${ctx.config.storeSubtitle}".uppercase()
         } else {
@@ -70,60 +70,49 @@ internal object OverlayPainter {
         if (!isCentered && ctx.config.storeSubtitle.isNotBlank()) {
             val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = ctx.preset.palette.textPrimary.toInt()
-                textSize = w * 0.046f
+                textSize = w * 0.044f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
-            canvas.drawText(ctx.config.storeSubtitle.uppercase(), x, y + w * 0.048f, subPaint)
+            canvas.drawText(ctx.config.storeSubtitle.uppercase(), x, y + w * 0.046f, subPaint)
         }
     }
 
     private fun drawBadge(canvas: Canvas, ctx: OverlayContext) {
-        val badgeText = ctx.metadata.badgeText.ifBlank { ctx.preset.defaultBadge }.trim()
+        val badgeText = ctx.metadata.badgeText.trim()
         if (badgeText.isEmpty()) return
 
         val w = canvas.width.toFloat()
         val frame = ctx.layout.frameRect
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ctx.preset.palette.badgeText.toInt()
-            textSize = w * 0.025f
+            textSize = w * 0.024f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val pillH = w * 0.056f
-        val pillW = textPaint.measureText(badgeText) + w * 0.064f
+        val pillH = w * 0.054f
+        val pillW = textPaint.measureText(badgeText) + w * 0.062f
 
-        val centerX = when (ctx.preset.id) {
-            PresetId.PROMO_WHATSAPP -> frame.right - pillW * 0.5f - w * 0.02f
-            PresetId.LINO_MADERA -> w * 0.5f
-            else -> w * 0.56f
-        }
-        val topY = when (ctx.preset.id) {
-            PresetId.PROMO_WHATSAPP -> frame.top + w * 0.10f
-            PresetId.LINO_MADERA -> frame.top + w * 0.105f
-            else -> frame.top + w * 0.045f
-        }
+        val centerX = if (ctx.preset.centeredHeader) w * 0.5f else frame.right - pillW * 0.5f - w * 0.04f
+        val topY = if (ctx.preset.centeredHeader) frame.top + w * 0.098f else frame.top + w * 0.045f
         val pillRect = RectF(centerX - pillW / 2f, topY, centerX + pillW / 2f, topY + pillH)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ctx.preset.palette.badgeBackground.toInt()
         }
-        val corner = if (ctx.preset.id == PresetId.PROMO_WHATSAPP) w * 0.012f else pillH / 2f
-        canvas.drawRoundRect(pillRect, corner, corner, fillPaint)
+        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, fillPaint)
 
-        if (ctx.preset.id == PresetId.CATALOGO_LIMPIO) {
-            val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                color = ctx.preset.palette.frameColor.toInt()
-                strokeWidth = w * 0.0025f
-            }
-            canvas.drawRoundRect(pillRect, corner, corner, border)
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = ctx.preset.palette.frameColor.toInt()
+            strokeWidth = w * 0.0022f
         }
+        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, border)
 
         val textBaseline = pillRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
         canvas.drawText(badgeText, pillRect.centerX(), textBaseline, textPaint)
     }
 
     private fun drawFooter(canvas: Canvas, ctx: OverlayContext) {
-        if (ctx.preset.id == PresetId.CATALOGO_LIMPIO) {
+        if (ctx.preset.id == PresetId.ESTUDIO_CALIDO) {
             drawCatalogFooterBar(canvas, ctx)
             return
         }
@@ -167,7 +156,7 @@ internal object OverlayPainter {
         val y = ctx.layout.frameRect.bottom - w * 0.032f
         val pillH = w * 0.072f
 
-        if (ctx.preset.id == PresetId.LINO_MADERA) {
+        if (ctx.preset.centeredHeader) {
             val combined = listOf(sizeText, priceText).filter { it.isNotEmpty() }.joinToString(" • ")
             drawSinglePill(
                 canvas,
@@ -179,7 +168,7 @@ internal object OverlayPainter {
                     bgColor = ctx.preset.palette.priceBackground.toInt(),
                     textColor = ctx.preset.palette.priceText.toInt(),
                     textSize = w * 0.030f,
-                    cornerRadius = w * 0.012f,
+                    cornerRadius = w * 0.014f,
                 ),
             )
             return

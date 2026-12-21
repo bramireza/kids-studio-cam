@@ -1,5 +1,6 @@
 package com.tiendakids.studiocam.imaging
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -25,7 +26,7 @@ private data class BitmapPlacement(
     val targetRect: RectF,
 )
 
-class TemplateCanvasRenderer {
+class TemplateCanvasRenderer(private val context: Context) {
     fun render(request: RenderCompositionRequest): Bitmap {
         val preset = PresetCatalog.byId(request.metadata.preset)
         val scale = request.previewScaleDown.coerceIn(0.25f, 1.0f)
@@ -47,9 +48,9 @@ class TemplateCanvasRenderer {
             ),
         )
 
-        BackgroundPainter.drawBackground(canvas, preset)
+        BackgroundPainter.drawBackground(canvas, context, preset)
         BackgroundPainter.drawFrame(canvas, FrameDrawRequest(preset, layout.frameRect))
-        drawSoftDropShadow(canvas, BitmapPlacement(request.cutoutBitmap, layout.shadowRect.toAndroidRectF()))
+        drawGroundedDualShadow(canvas, BitmapPlacement(request.cutoutBitmap, layout.subjectRect.toAndroidRectF()))
         drawSubject(canvas, BitmapPlacement(request.cutoutBitmap, layout.subjectRect.toAndroidRectF()))
 
         OverlayPainter.drawOverlays(
@@ -65,14 +66,36 @@ class TemplateCanvasRenderer {
         return output
     }
 
-    private fun drawSoftDropShadow(canvas: Canvas, placement: BitmapPlacement) {
+    private fun drawGroundedDualShadow(canvas: Canvas, placement: BitmapPlacement) {
         val alphaMask = placement.bitmap.extractAlpha()
-        val blurRadius = (canvas.width * 0.018f).coerceAtLeast(4f)
-        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x38201B16
-            maskFilter = BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
+        val w = canvas.width.toFloat()
+
+        // 1. Wide ambient drop shadow for realistic studio depth
+        val ambientRect = RectF(
+            placement.targetRect.left + w * 0.006f,
+            placement.targetRect.top + w * 0.016f,
+            placement.targetRect.right + w * 0.006f,
+            placement.targetRect.bottom + w * 0.016f,
+        )
+        val ambientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x26221B14
+            maskFilter = BlurMaskFilter((w * 0.022f).coerceAtLeast(5f), BlurMaskFilter.Blur.NORMAL)
         }
-        canvas.drawBitmap(alphaMask, null, placement.targetRect, shadowPaint)
+        canvas.drawBitmap(alphaMask, null, ambientRect, ambientPaint)
+
+        // 2. Tight contact shadow right under the garment edge so it looks physically resting on the cloth
+        val contactRect = RectF(
+            placement.targetRect.left + w * 0.002f,
+            placement.targetRect.top + w * 0.005f,
+            placement.targetRect.right + w * 0.002f,
+            placement.targetRect.bottom + w * 0.005f,
+        )
+        val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x421E1812
+            maskFilter = BlurMaskFilter((w * 0.007f).coerceAtLeast(2f), BlurMaskFilter.Blur.NORMAL)
+        }
+        canvas.drawBitmap(alphaMask, null, contactRect, contactPaint)
+
         alphaMask.recycle()
     }
 

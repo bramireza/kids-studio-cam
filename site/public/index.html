@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tienda Kids Studio — Descarga Android</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <style>
+    :root {
+      --bg: #faf6ee;
+      --card: #ffffff;
+      --ink: #2b2623;
+      --muted: #5d544d;
+      --teal: #5d8e91;
+      --teal-soft: #d9eae8;
+      --cta: #258a4e;
+      --cta-shadow: rgba(37, 138, 78, 0.28);
+      --border: #e5d8c8;
+      --focus: #2b2623;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1d1a18;
+        --card: #26221f;
+        --ink: #f5efe6;
+        --muted: #cfc4b8;
+        --teal: #8abac0;
+        --teal-soft: #29474a;
+        --cta: #2ea05d;
+        --cta-shadow: rgba(46, 160, 93, 0.30);
+        --border: #3d3631;
+        --focus: #f5efe6;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      padding: 20px 16px 48px;
+    }
+    a:focus-visible, button:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; }
+    .hero {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 26px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+    }
+    .logo {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 14px;
+      display: block;
+    }
+    .pill {
+      display: inline-block;
+      background: var(--teal-soft);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 10px; font-size: 28px; line-height: 1.15; }
+    .subtitle { margin: 0 0 22px; color: var(--muted); font-size: 16px; }
+    .cta {
+      display: block;
+      width: 100%;
+      background: var(--cta);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 19px;
+      padding: 18px 20px;
+      border-radius: 16px;
+      box-shadow: 0 8px 20px var(--cta-shadow);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .cta { transition: transform 120ms ease; }
+      .cta:active { transform: translateY(1px); }
+    }
+    .meta { margin-top: 12px; font-size: 14px; color: var(--muted); }
+    .section {
+      margin-top: 18px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    ol, ul { margin: 0; padding-left: 22px; }
+    li { margin-bottom: 10px; font-size: 15px; color: var(--muted); }
+    li strong { color: var(--ink); }
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .swatch {
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #2b2623;
+      border: 1px solid #d8c8b6;
+    }
+    .s1 { background: #faf6ee; }
+    .s2 { background: #f5efe6; border-color: #d2b899; }
+    .s3 { background: #f1f7fa; border-color: #9ebbc9; }
+    .s4 { background: #f8f1e9; border-color: #d9bca8; }
+    .s5 { background: #f1f6f2; border-color: #9bb5a6; }
+    .s6 { background: #ffffff; border-color: #a2b8b4; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <img class="logo" src="/logo.svg" alt="Ícono de Tienda Kids Studio" />
+      <span class="pill" data-version-badge>Android • Versión 0.3.0 (2.9 MB)</span>
+      <h1>Tienda Kids Studio</h1>
+      <p class="subtitle">
+        Saca fotos limpias de ropa de niños con guía de luz y nivel en pantalla, recorte automático y 6 estilos boutique listos para enviar por WhatsApp.
+      </p>
+      <a class="cta" href="/descargar">Descargar App para Android</a>
+      <p class="meta">Android 8.0 o superior • 100% offline • Nombre y logo configurables</p>
+    </section>
+
+    <section class="section">
+      <h2>6 estilos boutique incluidos</h2>
+      <div class="swatches">
+        <div class="swatch s1">1. Boutique Pastel</div>
+        <div class="swatch s2">2. Lino Liso &amp; Madera</div>
+        <div class="swatch s3">3. Nube Celeste</div>
+        <div class="swatch s4">4. Durazno &amp; Arena</div>
+        <div class="swatch s5">5. Menta &amp; Algodón</div>
+        <div class="swatch s6">6. Estudio Cálido</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Cómo instalar paso a paso</h2>
+      <ol>
+        <li>Toca el botón verde <strong>Descargar App para Android</strong>.</li>
+        <li>Cuando termine, toca el archivo <strong>tienda-kids-studio.apk</strong> para abrirlo.</li>
+        <li>Si Android pregunta, activa <strong>Permitir desde esta fuente</strong> y toca <strong>Instalar</strong>.</li>
+        <li>Abre la app y toca <strong>Mi Tienda</strong> para escribir el nombre de tu negocio.</li>
+      </ol>
+    </section>
+
+    <section class="section">
+      <h2>Ayuda para fotos limpias</h2>
+      <ul>
+        <li>Espera el aviso verde <strong>¡Perfecto!</strong> en la parte superior de la cámara.</li>
+        <li>Si falta luz, toca <strong>Luz: Sí</strong> o acércate a una ventana.</li>
+        <li>Apoya la prenda estirada sobre una cartulina o tela lisa.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
