@@ -586,8 +586,8 @@ private fun bindSmoothCamera(context: android.content.Context, request: CameraBi
             surfaceProvider = request.previewView.surfaceProvider
         }
         val capture = ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .setJpegQuality(95)
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setJpegQuality(98)
             .build()
 
         var lastMeasuredMs = 0L
