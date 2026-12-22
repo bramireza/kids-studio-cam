@@ -20,6 +20,10 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.animateFloatAsState
@@ -67,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +105,9 @@ import com.tiendakids.studiocam.R
 import com.tiendakids.studiocam.domain.camera.CameraCaptureOrientation
 import com.tiendakids.studiocam.domain.camera.CameraOrientationMapper
 import com.tiendakids.studiocam.domain.camera.OrientationLockMode
+import com.tiendakids.studiocam.domain.imaging.ExifOrientationMath
+import com.tiendakids.studiocam.imaging.GalleryBitmapLoader
+import kotlinx.coroutines.launch
 import com.tiendakids.studiocam.ui.theme.LocalStudioColors
 import kotlinx.coroutines.delay
 import java.util.concurrent.ExecutorService
@@ -147,12 +155,13 @@ fun CameraScreen(callbacks: CameraScreenCallbacks) {
         ActivityResultContracts.RequestPermission(),
     ) { granted -> hasCameraPermission = granted }
 
+    val scope = rememberCoroutineScope()
     val galleryPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream)?.let(callbacks.onPhotoReady)
+        scope.launch {
+            GalleryBitmapLoader.loadUpright(context, uri)?.let(callbacks.onPhotoReady)
         }
     }
 
@@ -678,40 +687,71 @@ private fun bindSmoothCamera(context: android.content.Context, request: CameraBi
     val providerFuture = ProcessCameraProvider.getInstance(context)
     providerFuture.addListener({
         val provider = providerFuture.get()
-        val preview = Preview.Builder().build().apply {
-            surfaceProvider = request.previewView.surfaceProvider
-        }
-        val capture = ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-            .setJpegQuality(98)
-            .build()
-
-        var lastMeasuredMs = 0L
-        val analysis = ImageAnalysis.Builder()
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-            .apply {
-                setAnalyzer(request.analysisExecutor) { proxy ->
-                    val now = System.currentTimeMillis()
-                    if (now - lastMeasuredMs >= 900L) {
-                        lastMeasuredMs = now
-                        val luma = computeAverageLuma(proxy)
-                        Handler(Looper.getMainLooper()).post { request.onLumaMeasured(luma) }
-                    }
-                    proxy.close()
-                }
-            }
-
-        provider.unbindAll()
-        val camera = provider.bindToLifecycle(
-            request.lifecycleOwner,
-            CameraSelector.DEFAULT_BACK_CAMERA,
-            preview,
-            capture,
-            analysis,
-        )
-        request.onBound(camera, capture)
+        val extensionsFuture = ExtensionsManager.getInstanceAsync(context, provider)
+        extensionsFuture.addListener({
+            val extensions = runCatching { extensionsFuture.get() }.getOrNull()
+            bindCameraWithBestQuality(provider, extensions, request)
+        }, mainExecutor)
     }, mainExecutor)
+}
+
+private fun bindCameraWithBestQuality(
+    provider: ProcessCameraProvider,
+    extensions: ExtensionsManager?,
+    request: CameraBindRequest,
+) {
+    val baseSelector = CameraSelector.DEFAULT_BACK_CAMERA
+    val chosenExtension = listOf(ExtensionMode.HDR, ExtensionMode.AUTO).firstOrNull { mode ->
+        extensions?.isExtensionAvailable(baseSelector, mode) == true
+    }
+    val selector = if (chosenExtension != null && extensions != null) {
+        extensions.getExtensionEnabledCameraSelector(baseSelector, chosenExtension)
+    } else {
+        baseSelector
+    }
+    val includeAnalysis = chosenExtension == null ||
+        extensions?.isImageAnalysisSupported(baseSelector, chosenExtension) == true
+
+    val preview = Preview.Builder().build().apply {
+        surfaceProvider = request.previewView.surfaceProvider
+    }
+    val highResSelector = ResolutionSelector.Builder()
+        .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+        .build()
+    val capture = ImageCapture.Builder()
+        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+        .setResolutionSelector(highResSelector)
+        .setJpegQuality(98)
+        .build()
+
+    var lastMeasuredMs = 0L
+    val analysis = ImageAnalysis.Builder()
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
+        .apply {
+            setAnalyzer(request.analysisExecutor) { proxy ->
+                val now = System.currentTimeMillis()
+                if (now - lastMeasuredMs >= 900L) {
+                    lastMeasuredMs = now
+                    val luma = computeAverageLuma(proxy)
+                    Handler(Looper.getMainLooper()).post { request.onLumaMeasured(luma) }
+                }
+                proxy.close()
+            }
+        }
+
+    provider.unbindAll()
+    val camera = runCatching {
+        if (includeAnalysis) {
+            provider.bindToLifecycle(request.lifecycleOwner, selector, preview, capture, analysis)
+        } else {
+            provider.bindToLifecycle(request.lifecycleOwner, selector, preview, capture)
+        }
+    }.getOrElse {
+        provider.unbindAll()
+        provider.bindToLifecycle(request.lifecycleOwner, baseSelector, preview, capture, analysis)
+    }
+    request.onBound(camera, capture)
 }
 
 private fun computeAverageLuma(image: ImageProxy): Float {
@@ -736,7 +776,7 @@ private fun takePhotoOffMainThread(request: CapturePhotoRequest) {
         request.workerExecutor,
         object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
-                val bitmap = decodeAndRotateBounded(image, maxSidePx = 2048)
+                val bitmap = decodeAndRotateBounded(image, maxSidePx = GalleryBitmapLoader.DEFAULT_MAX_SIDE_PX)
                 image.close()
                 mainHandler.post {
                     if (bitmap != null) request.onCaptured(bitmap) else request.onError()
@@ -757,10 +797,7 @@ private fun decodeAndRotateBounded(image: ImageProxy, maxSidePx: Int): Bitmap? {
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSidePx) {
-        sample *= 2
-    }
+    val sample = ExifOrientationMath.computeSafeSampleSize(bounds.outWidth, bounds.outHeight, maxSidePx)
 
     val decoded = BitmapFactory.decodeByteArray(
         bytes,
@@ -770,10 +807,13 @@ private fun decodeAndRotateBounded(image: ImageProxy, maxSidePx: Int): Bitmap? {
     ) ?: return null
 
     val rotation = image.imageInfo.rotationDegrees
-    if (rotation == 0) return decoded
-
-    val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
-    val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-    decoded.recycle()
-    return rotated
+    val oriented = if (rotation == 0) {
+        decoded
+    } else {
+        val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+        val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        decoded.recycle()
+        rotated
+    }
+    return GalleryBitmapLoader.scaleDownIfNeeded(oriented, maxSidePx)
 }

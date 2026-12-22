@@ -25,8 +25,8 @@ android {
         applicationId = "com.tiendakids.studiocam"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.11.1"
+        versionCode = 16
+        versionName = "0.11.2"
         buildConfigField("String", "UPDATE_BASE_URL", "\"https://tienda-kids-studio.pages.dev\"")
         buildConfigField("String", "AI_DESCRIBE_URL", "\"https://tienda-kids-studio-ai.my-store-app.workers.dev/api/describe-garment\"")
         buildConfigField("String", "AI_RETOUCH_URL", "\"https://tienda-kids-studio-ai.my-store-app.workers.dev/api/retouch-garment\"")

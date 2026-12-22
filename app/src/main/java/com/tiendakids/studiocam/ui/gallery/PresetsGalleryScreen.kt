@@ -1,7 +1,6 @@
 package com.tiendakids.studiocam.ui.gallery
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +45,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +61,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tiendakids.studiocam.R
+import com.tiendakids.studiocam.imaging.GalleryBitmapLoader
+import kotlinx.coroutines.launch
 import com.tiendakids.studiocam.domain.model.PresetCatalog
 import com.tiendakids.studiocam.domain.model.PresetCategory
 import com.tiendakids.studiocam.domain.model.PresetDefinition
@@ -93,6 +95,7 @@ fun PresetsGalleryScreen(
     val previews by viewModel.galleryPreviews.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val studioColors = LocalStudioColors.current
 
     var activeFilter by remember { mutableStateOf<PresetCategory?>(null) }
@@ -102,8 +105,8 @@ fun PresetsGalleryScreen(
         ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream)?.let(callbacks.onPhotoPicked)
+        scope.launch {
+            GalleryBitmapLoader.loadUpright(context, uri)?.let(callbacks.onPhotoPicked)
         }
     }
 

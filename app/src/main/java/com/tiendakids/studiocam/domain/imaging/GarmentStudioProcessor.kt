@@ -217,31 +217,31 @@ object GarmentStudioProcessor {
     private fun paramsFor(mode: EnhancementMode): StudioPipelineParams = when (mode) {
         EnhancementMode.ORIGINAL -> StudioPipelineParams(0f, 0f, 0f, 0f, 0f, 0f, 0f)
         EnhancementMode.SUAVE -> StudioPipelineParams(
-            smoothSigma = 16f,
-            smoothBlend = 0.35f,
+            smoothSigma = 11f,
+            smoothBlend = 0.22f,
             shadowRecovery = 0.55f,
             highlightTame = 0.22f,
-            contrastPunch = 0.12f,
-            sharpenAmount = 0.38f,
-            sharpenThreshold = 4.5f,
+            contrastPunch = 0.14f,
+            sharpenAmount = 0.45f,
+            sharpenThreshold = 6.0f,
         )
         EnhancementMode.ESTUDIO -> StudioPipelineParams(
-            smoothSigma = 22f,
-            smoothBlend = 0.55f,
+            smoothSigma = 16f,
+            smoothBlend = 0.38f,
             shadowRecovery = 0.90f,
             highlightTame = 0.35f,
-            contrastPunch = 0.18f,
-            sharpenAmount = 0.60f,
-            sharpenThreshold = 4.0f,
+            contrastPunch = 0.20f,
+            sharpenAmount = 0.65f,
+            sharpenThreshold = 6.5f,
         )
         EnhancementMode.VIVO -> StudioPipelineParams(
-            smoothSigma = 24f,
-            smoothBlend = 0.58f,
+            smoothSigma = 17f,
+            smoothBlend = 0.40f,
             shadowRecovery = 1.00f,
             highlightTame = 0.38f,
-            contrastPunch = 0.24f,
-            sharpenAmount = 0.72f,
-            sharpenThreshold = 3.5f,
+            contrastPunch = 0.26f,
+            sharpenAmount = 0.76f,
+            sharpenThreshold = 6.0f,
         )
     }
 }

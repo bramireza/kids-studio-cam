@@ -726,7 +726,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     config = config,
                     metadata = metadata,
                     logoBitmap = logo,
-                    previewScaleDown = 0.48f,
+                    previewScaleDown = 0.72f,
                     aiRetouchedStage = activeAiStage,
                 ),
             )

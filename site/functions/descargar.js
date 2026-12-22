@@ -1,5 +1,5 @@
 const PART_COUNT = 1;
-const APK_BYTES = 4021637;
+const APK_BYTES = 4054409;
 
 export async function onRequestGet(context) {
   const origin = new URL(context.request.url).origin;
