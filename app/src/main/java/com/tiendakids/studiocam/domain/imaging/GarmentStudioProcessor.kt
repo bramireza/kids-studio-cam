@@ -124,9 +124,9 @@ object GarmentStudioProcessor {
     }
 
     private fun softHighlightRolloff(value: Float): Float {
-        if (value <= 212f) return value.coerceAtLeast(0f)
-        val over = value - 212f
-        return (212f + (38f * over) / (over + 38f)).coerceAtMost(250f)
+        if (value <= 224f) return value.coerceAtLeast(0f)
+        val over = value - 224f
+        return (224f + (30f * over) / (over + 30f)).coerceAtMost(254f)
     }
 
     private fun applyFilmicContrast(
@@ -140,7 +140,7 @@ object GarmentStudioProcessor {
             val rolled = softHighlightRolloff(yArr[i])
             val norm = (rolled / 255f).coerceIn(0f, 1f)
             val sCurve = norm * norm * (3f - 2f * norm)
-            out[i] = ((norm + (sCurve - norm) * contrastPunch) * 255f).coerceIn(0f, 250f)
+            out[i] = ((norm + (sCurve - norm) * contrastPunch) * 255f).coerceIn(0f, 254f)
         }
         return out
     }
@@ -163,7 +163,7 @@ object GarmentStudioProcessor {
             val excess = mag - params.sharpenThreshold
             val signedBoost = (if (detail >= 0f) excess else -excess) * params.sharpenAmount
             out[i] = (hdrY[i] + signedBoost.coerceIn(-MAX_SHARPEN_DELTA, MAX_SHARPEN_DELTA))
-                .coerceIn(0f, 252f)
+                .coerceIn(0f, 254f)
         }
         return out
     }

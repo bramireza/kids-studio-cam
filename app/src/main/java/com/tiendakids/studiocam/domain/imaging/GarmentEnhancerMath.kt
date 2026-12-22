@@ -19,6 +19,7 @@ data class GarmentToneProfile(
     val blueGain: Float,
     val gamma: Float,
     val vibrance: Float,
+    val whitePurity: Float = 0f,
 )
 
 private data class EnhancementStrength(
@@ -26,13 +27,17 @@ private data class EnhancementStrength(
     val levelBlend: Float,
     val gamma: Float,
     val vibrance: Float,
+    val whitePurity: Float,
 )
 
 object GarmentEnhancerMath {
     private const val ALPHA_MIN = 32
-    private const val NEUTRAL_SAT_MAX = 38
+    private const val NEUTRAL_SAT_MAX = 40
     private const val NEUTRAL_LUMA_MIN = 55
-    private const val MIN_NEUTRAL_RATIO = 0.06f
+    private const val WARM_WHITE_LUMA_MIN = 140
+    private const val WARM_WHITE_SAT_MAX = 66
+    private const val WARM_WHITE_RG_DIFF_MAX = 24
+    private const val MIN_NEUTRAL_RATIO = 0.03f
 
     fun analyze(argbPixels: IntArray, mode: EnhancementMode): GarmentToneProfile {
         if (mode == EnhancementMode.ORIGINAL || argbPixels.isEmpty()) {
@@ -56,8 +61,7 @@ object GarmentEnhancerMath {
             lumaHistogram[luma]++
             opaqueCount++
 
-            val sat = max(r, max(g, b)) - min(r, min(g, b))
-            if (sat <= NEUTRAL_SAT_MAX && luma >= NEUTRAL_LUMA_MIN) {
+            if (isNeutralOrWarmWhite(r, g, b, luma)) {
                 neutralR += r
                 neutralG += g
                 neutralB += b
@@ -90,6 +94,7 @@ object GarmentEnhancerMath {
             blueGain = bGain,
             gamma = strength.gamma,
             vibrance = strength.vibrance,
+            whitePurity = strength.whitePurity,
         )
     }
 
@@ -113,11 +118,20 @@ object GarmentEnhancerMath {
             var g = gammaLut[(pixel ushr 8) and 0xFF] * profile.greenGain
             var b = gammaLut[pixel and 0xFF] * profile.blueGain
 
+            if (profile.whitePurity > 0f) {
+                val purified = purifyWarmWhite(r, g, b, profile.whitePurity)
+                r = purified.first
+                g = purified.second
+                b = purified.third
+            }
+
             if (profile.vibrance > 0f) {
                 val maxCh = max(r, max(g, b))
                 val minCh = min(r, min(g, b))
                 val sat = if (maxCh > 1f) (maxCh - minCh) / maxCh else 0f
-                val boost = 1f + profile.vibrance * (1f - sat)
+                // Gate vibrance away from near-neutral pixels so faint indoor tint on white fabric is never amplified
+                val chromaGate = ((sat - 0.10f) / 0.16f).coerceIn(0f, 1f)
+                val boost = 1f + profile.vibrance * (1f - sat) * chromaGate
                 val avg = (r + g + b) / 3f
                 r = avg + (r - avg) * boost
                 g = avg + (g - avg) * boost
@@ -130,6 +144,46 @@ object GarmentEnhancerMath {
             output[i] = (alpha shl 24) or (ri shl 16) or (gi shl 8) or bi
         }
         return output
+    }
+
+    private fun isNeutralOrWarmWhite(r: Int, g: Int, b: Int, luma: Int): Boolean {
+        val sat = max(r, max(g, b)) - min(r, min(g, b))
+        if (sat <= NEUTRAL_SAT_MAX && luma >= NEUTRAL_LUMA_MIN) return true
+        return luma >= WARM_WHITE_LUMA_MIN &&
+            sat <= WARM_WHITE_SAT_MAX &&
+            r >= g &&
+            g >= b &&
+            (r - g) <= WARM_WHITE_RG_DIFF_MAX
+    }
+
+    private fun purifyWarmWhite(
+        r: Float,
+        g: Float,
+        b: Float,
+        strength: Float,
+    ): Triple<Float, Float, Float> {
+        val luma = 0.299f * r + 0.587f * g + 0.114f * b
+        if (luma < 148f) return Triple(r, g, b)
+
+        val maxCh = max(r, max(g, b))
+        val minCh = min(r, min(g, b))
+        val satRatio = if (maxCh > 1f) (maxCh - minCh) / maxCh else 0f
+        if (satRatio > 0.28f) return Triple(r, g, b)
+
+        val isWarmCast = r >= b && (r - g) <= 28f
+        if (!isWarmCast) return Triple(r, g, b)
+
+        val lumaFactor = ((luma - 148f) / 62f).coerceIn(0f, 1f)
+        val satFactor = ((0.28f - satRatio) / 0.28f).coerceIn(0f, 1f)
+        val weight = (lumaFactor * satFactor * strength).coerceIn(0f, 0.90f)
+        if (weight <= 0.001f) return Triple(r, g, b)
+
+        val neutralTarget = (max(luma, (r + g + b) / 3f) + 10f * weight).coerceAtMost(253f)
+        return Triple(
+            r + (neutralTarget - r) * weight,
+            g + (neutralTarget - g) * weight,
+            b + (neutralTarget - b) * weight,
+        )
     }
 
     private fun computeWhiteBalanceGains(
@@ -150,7 +204,7 @@ object GarmentEnhancerMath {
 
         fun blendedGain(channelAvg: Float): Float {
             if (channelAvg < 1f) return 1f
-            val raw = (avgGray / channelAvg).coerceIn(0.88f, 1.14f)
+            val raw = (avgGray / channelAvg).coerceIn(0.82f, 1.26f)
             return 1f + (raw - 1f) * blend
         }
         return Triple(blendedGain(avgR), blendedGain(avgG), blendedGain(avgB))
@@ -167,10 +221,10 @@ object GarmentEnhancerMath {
     }
 
     private fun strengthFor(mode: EnhancementMode): EnhancementStrength = when (mode) {
-        EnhancementMode.ORIGINAL -> EnhancementStrength(0f, 0f, 1.0f, 0f)
-        EnhancementMode.SUAVE -> EnhancementStrength(0.42f, 0.50f, 0.90f, 0.14f)
-        EnhancementMode.ESTUDIO -> EnhancementStrength(0.72f, 0.78f, 0.80f, 0.25f)
-        EnhancementMode.VIVO -> EnhancementStrength(0.84f, 0.90f, 0.74f, 0.36f)
+        EnhancementMode.ORIGINAL -> EnhancementStrength(0f, 0f, 1.0f, 0f, 0f)
+        EnhancementMode.SUAVE -> EnhancementStrength(0.55f, 0.50f, 0.90f, 0.14f, 0.42f)
+        EnhancementMode.ESTUDIO -> EnhancementStrength(0.86f, 0.78f, 0.80f, 0.25f, 0.75f)
+        EnhancementMode.VIVO -> EnhancementStrength(0.92f, 0.90f, 0.74f, 0.36f, 0.85f)
     }
 
     private fun identityProfile() = GarmentToneProfile(
@@ -181,5 +235,6 @@ object GarmentEnhancerMath {
         blueGain = 1f,
         gamma = 1f,
         vibrance = 0f,
+        whitePurity = 0f,
     )
 }

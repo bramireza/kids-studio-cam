@@ -9,6 +9,7 @@ import android.media.MediaActionSound
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.OrientationEventListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
@@ -49,6 +50,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.StayCurrentLandscape
+import androidx.compose.material.icons.rounded.StayCurrentPortrait
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -92,6 +97,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tiendakids.studiocam.R
+import com.tiendakids.studiocam.domain.camera.CameraCaptureOrientation
+import com.tiendakids.studiocam.domain.camera.CameraOrientationMapper
+import com.tiendakids.studiocam.domain.camera.OrientationLockMode
 import com.tiendakids.studiocam.ui.theme.LocalStudioColors
 import kotlinx.coroutines.delay
 import java.util.concurrent.ExecutorService
@@ -170,11 +178,33 @@ private fun CameraCaptureContent(
     callbacks: CameraScreenCallbacks,
     onPickFromGallery: () -> Unit,
 ) {
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
     val studioColors = LocalStudioColors.current
     val workerExecutor = remember { Executors.newSingleThreadExecutor() }
     val shutterSound = remember { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
+
+    var sensorOrientation by remember { mutableStateOf(CameraCaptureOrientation.PORTRAIT) }
+    var orientationLock by remember { mutableStateOf(OrientationLockMode.AUTO) }
+    val activeOrientation = CameraOrientationMapper.effectiveOrientation(sensorOrientation, orientationLock)
+
+    DisposableEffect(context) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                val resolved = CameraOrientationMapper.resolveFromSensor(orientation, sensorOrientation)
+                if (resolved != sensorOrientation) {
+                    sensorOrientation = resolved
+                }
+            }
+        }
+        if (listener.canDetectOrientation()) {
+            listener.enable()
+        }
+        onDispose {
+            listener.disable()
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -198,6 +228,15 @@ private fun CameraCaptureContent(
         animationSpec = tween(durationMillis = 140),
         label = "shutterFlash",
     )
+    val uiIconRotation by animateFloatAsState(
+        targetValue = activeOrientation.uiIconDegrees,
+        animationSpec = tween(durationMillis = 220),
+        label = "cameraIconRotation",
+    )
+
+    LaunchedEffect(imageCapture, activeOrientation) {
+        imageCapture?.targetRotation = activeOrientation.surfaceRotation
+    }
 
     LaunchedEffect(flashVisible) {
         if (flashVisible) {
@@ -357,7 +396,63 @@ private fun CameraCaptureContent(
                     )
                 }
 
-                Box(modifier = Modifier.size(48.dp))
+                val orientationIcon = when (orientationLock) {
+                    OrientationLockMode.AUTO ->
+                        if (activeOrientation.isLandscape) Icons.Rounded.StayCurrentLandscape else Icons.Rounded.ScreenRotation
+                    OrientationLockMode.LANDSCAPE -> Icons.Rounded.StayCurrentLandscape
+                    OrientationLockMode.PORTRAIT -> Icons.Rounded.StayCurrentPortrait
+                }
+                val orientationDesc = when (orientationLock) {
+                    OrientationLockMode.AUTO -> stringResource(R.string.camera_btn_orientation_auto)
+                    OrientationLockMode.LANDSCAPE -> stringResource(R.string.camera_btn_orientation_landscape)
+                    OrientationLockMode.PORTRAIT -> stringResource(R.string.camera_btn_orientation_portrait)
+                }
+                val orientationBg = if (orientationLock != OrientationLockMode.AUTO || activeOrientation.isLandscape) {
+                    studioColors.accentCoral
+                } else {
+                    Color(0xCC14151D)
+                }
+                Surface(
+                    color = orientationBg,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = !capturing) {
+                            orientationLock = orientationLock.next()
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = orientationIcon,
+                            contentDescription = orientationDesc,
+                            tint = Color.White,
+                            modifier = Modifier.graphicsLayer { rotationZ = uiIconRotation },
+                        )
+                    }
+                }
+            }
+
+            val orientationBadgeText = when {
+                orientationLock == OrientationLockMode.LANDSCAPE -> stringResource(R.string.camera_badge_landscape_locked)
+                orientationLock == OrientationLockMode.PORTRAIT -> stringResource(R.string.camera_badge_portrait_locked)
+                activeOrientation.isLandscape -> stringResource(R.string.camera_badge_landscape)
+                else -> null
+            }
+            if (orientationBadgeText != null && !capturing) {
+                Surface(
+                    color = Color(0xCC14151D),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Text(
+                        text = orientationBadgeText,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
             }
 
             if (isLowLight && !capturing) {
@@ -421,6 +516,7 @@ private fun CameraCaptureContent(
                             val capture = imageCapture ?: return@clickable
                             if (capturing) return@clickable
                             capturing = true
+                            capture.targetRotation = activeOrientation.surfaceRotation
                             frozenFrame = previewViewRef?.bitmap
                             flashVisible = true
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

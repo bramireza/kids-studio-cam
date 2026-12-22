@@ -80,6 +80,12 @@
     <string name="camera_btn_store">Tienda</string>
     <string name="camera_btn_flash_on">Luz: Sí</string>
     <string name="camera_btn_flash_off">Luz</string>
+    <string name="camera_btn_orientation_auto">Rotación automática</string>
+    <string name="camera_btn_orientation_landscape">Modo horizontal fijo</string>
+    <string name="camera_btn_orientation_portrait">Modo vertical fijo</string>
+    <string name="camera_badge_landscape">Foto en horizontal</string>
+    <string name="camera_badge_landscape_locked">Horizontal fijo</string>
+    <string name="camera_badge_portrait_locked">Vertical fijo</string>
 
     <!-- One-Screen Editor -->
     <string name="editor_title">Editar</string>
